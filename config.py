@@ -72,3 +72,9 @@ def pay_ui(data):
         [Button.inline("USDT ⬅️", b"pay_usdt"), Button.inline("GRAM 🤝", b"pay_gram_ton")],
         [Button.inline("رجوع 👋", b"main_menu")]
     ]
+def eg_ui(data):
+    return "🇪🇬 **الشبكات المصرية**\nاختار المحفظة لإدارتها:", [
+        [Button.inline("اورنج كاش 🟠", b"pay_eg_orange"), Button.inline("فودافون كاش 🔴", b"pay_eg_vodafone")],
+        [Button.inline("اتصالات كاش 🟢", b"pay_eg_etisalat"), Button.inline("وي باي 🟣", b"pay_eg_wepay")],
+        [Button.inline("رجوع ↩️", b"menu_payment")]
+    ]
