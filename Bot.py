@@ -106,7 +106,7 @@ async def adm_h(e):
     if e.text and e.text.startswith("/"): return
     st = st_adm.get(ADMIN_ID)
     if not st: return
-    if st.startswith("wait_pay_"):
+        if st.startswith("wait_pay_"):
         k = st[9:]; data["payments"][k] = e.text; save_d(data); st_adm.pop(ADMIN_ID, None)
         bk = b"pay_eg_networks" if k.startswith("eg_") else b"menu_payment"
         await e.respond("تم حفظ بيانات المحفظة.", buttons=[[Button.inline("رجوع ↩️", bk)]])
