@@ -1,15 +1,9 @@
-import asyncio
-import json
-import os
-import re
-import threading
-import urllib.request
+import asyncio, json, os, re, threading, urllib.request
 from datetime import datetime, timedelta, timezone
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from telethon import TelegramClient, events, Button
 from telethon.sessions import StringSession
 from telethon.tl.functions.account import UpdateProfileRequest
-from telethon.tl.types import KeyboardButtonCopy
 
 API_ID = 30011927
 API_HASH = "a65d66aa36a7df66800e2201737e53ad"
@@ -133,7 +127,6 @@ def get_payment_panel():
         [Button.inline("رجوع 👋", b"main_menu")]
     ]
     return "💳 **طرق الدفع**\nاختار الوسيلة لإدارتها:", btns
-
 @bot_client.on(events.NewMessage(pattern='/start', from_users=ADMIN_ID))
 async def start_h(e):
     admin_state.pop(ADMIN_ID, None)
@@ -145,15 +138,25 @@ async def inline_h(e):
     if len(p) == 2 and p[0].isdigit() and p[1].replace('.', '', 1).isdigit():
         ph, am = p[0], p[1]
         btns = [
-            [KeyboardButtonCopy("فودافون 🔴", f"*9*7*{ph}*{am}#")],
-            [KeyboardButtonCopy("اورنج 🟠", f"#7115*1*{ph}*{am}#")],
-            [KeyboardButtonCopy("اتصالات 🟢", f"*777*1*{ph}*{am}#")]
+            [Button.inline("فودافون 🔴", f"tr_vf_{ph}_{am}".encode())],
+            [Button.inline("اورنج 🟠", f"tr_or_{ph}_{am}".encode())],
+            [Button.inline("اتصالات 🟢", f"tr_et_{ph}_{am}".encode())]
         ]
-        await e.answer([e.builder.article(title=f"تحويل {am} ج إلى {ph}", text=f"📲 تحويل `{am}` ج للرقم `{ph}`:\nاضغط للنسخ:", buttons=btns)], cache_time=0)
+        await e.answer([e.builder.article(title=f"تحويل {am} ج إلى {ph}", text=f"📲 **تحويل `{am}` ج للرقم `{ph}`**\n👇 اختار الشبكة لإظهار الكود جاهز للنسخ:", buttons=btns)], cache_time=0)
 
-@bot_client.on(events.CallbackQuery(from_users=ADMIN_ID))
-async def cb_h(e):
+@bot_client.on(events.CallbackQuery)
+async def cb_all(e):
     c = e.data.decode()
+    if c.startswith("tr_"):
+        _, net, ph, am = c.split("_")
+        codes = {"vf": f"*9*7*{ph}*{am}#", "or": f"#7115*1*{ph}*{am}#", "et": f"*777*1*{ph}*{am}#"}
+        names = {"vf": "فودافون 🔴", "or": "اورنج 🟠", "et": "اتصالات 🟢"}
+        await e.edit(f"✅ **كود {names[net]} جاهز (اضغط عليه للنسخ):**\n\n`{codes[net]}`")
+        return
+
+    if e.sender_id != ADMIN_ID:
+        return
+
     if c == "main_menu":
         admin_state.pop(ADMIN_ID, None)
         await e.edit(*get_main_panel())
@@ -199,3 +202,151 @@ async def cb_h(e):
         k = c[7:]
         admin_state[ADMIN_ID] = f"wait_pay_{k}"
         await e.edit(f"✍️ ابعت بيانات **{PAYMENT_GATEWAYS[k]}**:")
+    elif c.startswith("delpay_"):
+        data["payments"].pop(c[7:], None)
+        save_data(data)
+        await e.edit(*get_payment_panel())
+    elif c == "toggle_transfer":
+        data["transfer_active"] = not data["transfer_active"]
+        save_data(data)
+        await e.edit(*get_main_panel())
+    elif c == "menu_replies":
+        await e.edit(f"⚙️ الردود: {len(data['auto_replies'])}", buttons=[[Button.inline("➕ إضافة", b"add_reply"), Button.inline("🗑️ مسح", b"clear_replies")], [Button.inline("🔙 رجوع", b"main_menu")]])
+    elif c == "add_reply":
+        admin_state[ADMIN_ID] = "wait_trigger"
+        await e.edit("✍️ ابعت الكلمة:")
+    elif c == "clear_replies":
+        data["auto_replies"] = {}
+        save_data(data)
+        await e.edit(*get_main_panel())
+    elif c == "menu_welcome":
+        await e.edit(f"⚠️ الترحيب ({'✅' if data['welcome_active'] else '❌'}):\n`{data['welcome_msg']}`", buttons=[[Button.inline("تفعيل/تعطيل", b"toggle_welcome"), Button.inline("✏️ تعديل", b"edit_welcome")], [Button.inline("🔙 رجوع", b"main_menu")]])
+    elif c == "toggle_welcome":
+        data["welcome_active"] = not data["welcome_active"]
+        save_data(data)
+        await e.edit(*get_main_panel())
+    elif c == "edit_welcome":
+        admin_state[ADMIN_ID] = "wait_welcome"
+        await e.edit("✍️ ابعت نص الترحيب:")
+    elif c == "currency_rates":
+        r = fetch_usdt_price()
+        await e.edit(f"💲 1$ = **{r} جنيه مصري**", buttons=[[Button.inline("🔄 تحديث", b"currency_rates"), Button.inline("✏️ سعر يدوي", b"edit_usdt")], [Button.inline("🔙 رجوع", b"main_menu")]])
+    elif c == "edit_usdt":
+        admin_state[ADMIN_ID] = "wait_usdt"
+        await e.edit("✍️ ابعت السعر:")
+    elif c == "menu_muted":
+        await e.edit(f"🔇 المكتومين: {len(data['muted_users'])}", buttons=[[Button.inline("➕ كتم ID", b"add_mute"), Button.inline("🗑️ مسح", b"clear_mute")], [Button.inline("🔙 رجوع", b"main_menu")]])
+    elif c == "add_mute":
+        admin_state[ADMIN_ID] = "wait_mute"
+        await e.edit("✍️ ابعت الـ ID:")
+    elif c == "clear_mute":
+        data["muted_users"] = []
+        save_data(data)
+        await e.edit(*get_main_panel())
+    elif c == "menu_banned":
+        await e.edit(f"🤬 الممنوعات: {', '.join(data['banned_words'])}", buttons=[[Button.inline("➕ إضافة", b"add_ban"), Button.inline("🗑️ مسح", b"clear_ban")], [Button.inline("🔙 رجوع", b"main_menu")]])
+    elif c == "add_ban":
+        admin_state[ADMIN_ID] = "wait_ban"
+        await e.edit("✍️ ابعت الكلمة:")
+    elif c == "clear_ban":
+        data["banned_words"] = []
+        save_data(data)
+        await e.edit(*get_main_panel())
+    elif c == "broadcast":
+        admin_state[ADMIN_ID] = "wait_bc"
+        await e.edit("📢 ابعت نص الإذاعة:")
+    elif c == "menu_social":
+        await e.edit(f"💢 السوشيال:\n{data['social_links']}", buttons=[[Button.inline("✏️ تعديل", b"edit_social")], [Button.inline("🔙 رجوع", b"main_menu")]])
+    elif c == "edit_social":
+        admin_state[ADMIN_ID] = "wait_social"
+        await e.edit("✍️ ابعت الروابط:")
+    elif c == "toggle_bold":
+        data["bold_mode"] = not data["bold_mode"]
+        save_data(data)
+        await e.edit(*get_main_panel())
+    elif c == "toggle_antidel":
+        data["anti_delete"] = not data["anti_delete"]
+        save_data(data)
+        await e.edit(*get_main_panel())
+    elif c == "toggle_mention":
+        data["mention_all"] = not data["mention_all"]
+        save_data(data)
+        await e.edit(*get_main_panel())
+    elif c == "menu_autopost":
+        await e.edit(f"📣 النشر ({'✅' if data['auto_post_active'] else '❌'}) كل {data['auto_post_delay']} د", buttons=[[Button.inline("تفعيل/تعطيل", b"toggle_ap"), Button.inline("✏️ ضبط", b"set_ap")], [Button.inline("🔙 رجوع", b"main_menu")]])
+    elif c == "toggle_ap":
+        data["auto_post_active"] = not data["auto_post_active"]
+        save_data(data)
+        await e.edit(*get_main_panel())
+    elif c == "set_ap":
+        admin_state[ADMIN_ID] = "wait_ap_msg"
+        await e.edit("✍️ ابعت نص الإعلان:")
+    else:
+        await e.answer("اكتب مسألة حسابية في أي شات للحساب التلقائي!", alert=True)
+
+@bot_client.on(events.NewMessage(from_users=ADMIN_ID))
+async def adm_txt(e):
+    if e.text and e.text.startswith('/'):
+        return
+    st = admin_state.get(ADMIN_ID)
+    if not st:
+        return
+    if st.startswith("wait_pay_"):
+        k = st[9:]
+        data["payments"][k] = e.text
+        save_data(data)
+        admin_state.pop(ADMIN_ID, None)
+        await e.respond("✅ تم الحفظ!", buttons=get_payment_panel()[1])
+    elif st == "wait_trigger":
+        admin_state["tmp"] = e.text.strip()
+        admin_state[ADMIN_ID] = "wait_resp"
+        await e.respond("✍️ ابعت الرد:")
+    elif st == "wait_resp":
+        data["auto_replies"][admin_state.pop("tmp")] = e.text
+        save_data(data)
+        admin_state.pop(ADMIN_ID, None)
+        await e.respond("✅ تم!", buttons=get_main_panel()[1])
+    elif st == "wait_welcome":
+        data["welcome_msg"] = e.text
+        save_data(data)
+        admin_state.pop(ADMIN_ID, None)
+        await e.respond("✅ تم!", buttons=get_main_panel()[1])
+    elif st == "wait_usdt":
+        data["manual_usdt_rate"] = float(e.text.strip())
+        save_data(data)
+        admin_state.pop(ADMIN_ID, None)
+        await e.respond("✅ تم!", buttons=get_main_panel()[1])
+    elif st == "wait_mute":
+        data["muted_users"].append(int(e.text.strip()))
+        save_data(data)
+        admin_state.pop(ADMIN_ID, None)
+        await e.respond("✅ تم!", buttons=get_main_panel()[1])
+    elif st == "wait_ban":
+        data["banned_words"].append(e.text.strip())
+        save_data(data)
+        admin_state.pop(ADMIN_ID, None)
+        await e.respond("✅ تم!", buttons=get_main_panel()[1])
+    elif st == "wait_bc":
+        admin_state.pop(ADMIN_ID, None)
+        for u in data["welcomed_users"]:
+            try:
+                await user_client.send_message(u, e.text)
+                await asyncio.sleep(1)
+            except Exception:
+                pass
+        await e.respond("✅ تم الإرسال!", buttons=get_main_panel()[1])
+    elif st == "wait_social":
+        data["social_links"] = e.text
+        save_data(data)
+        admin_state.pop(ADMIN_ID, None)
+        await e.respond("✅ تم!", buttons=get_main_panel()[1])
+    elif st == "wait_ap_msg":
+        data["auto_post_msg"] = e.text
+        admin_state[ADMIN_ID] = "wait_ap_del"
+        await e.respond("⏱️ كل كام دقيقة؟")
+    elif st == "wait_ap_del":
+        data["auto_post_delay"] = int(e.text.strip())
+        data["auto_post_active"] = True
+        save_data(data)
+        admin_state.pop(ADMIN_ID, None)
+        await e.respond("✅ تم!", buttons=get_main_panel()[1])
