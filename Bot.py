@@ -2,8 +2,10 @@ import asyncio
 import json
 import os
 import re
+import threading
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from http.server import HTTPServer, BaseHTTPRequestHandler
 from telethon import TelegramClient, events, Button
 from telethon.sessions import StringSession
 from telethon.tl.functions.account import UpdateProfileRequest
@@ -13,7 +15,15 @@ API_ID = 30011927
 API_HASH = "a65d66aa36a7df66800e2201737e53ad"
 BOT_TOKEN = "9063902915:AAGq8eeUlm3MhAlMWQeURcqbkdZ2EOSUdNU"
 ADMIN_ID = 7472089649
-SESSION_STRING = "PUT_YOUR_SESSION_STRING_HERE"
+SESSION_STRING = "1BJWap1sBuw9YOgeooDwxh3Fh27YcVZZqXZ9akniCGN1DomVzpiPqkXnCBtZjQ4tP_FpoUKPCwpUwTYM4ssPD0K-UEscKXrS2D1oKzhm3NRPnXLu7zvzBAUzov3RD7J5A9hTyEhrVSQQbx7HnFLZgAbl7qchdTqjGLs_Xd1Wa6uCltGutw2UnI84NdDNdyXFQlj3oigBidArd4wIBqX14ymabXnj6HLubJ7bcEU6ul-_70Wk_FKw64pshuyCEakUUCg9Od1tTnxHJLpw8rn39hC_DGy4o4vcZD4dOKnfQzgOGMJZahAz4YJiZsA6Tl2zHtwEaTusehoOJxkMLkiTBvfOsNvm1mLk="
+
+class KeepAliveHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"Bot is running 24/7!")
+
+threading.Thread(target=lambda: HTTPServer(('0.0.0.0', 7860), KeepAliveHandler).serve_forever(), daemon=True).start()
 
 user_client = TelegramClient(StringSession(SESSION_STRING), API_ID, API_HASH)
 bot_client = TelegramClient('bot_session', API_ID, API_HASH)
@@ -189,18 +199,3 @@ async def cb_h(e):
         k = c[7:]
         admin_state[ADMIN_ID] = f"wait_pay_{k}"
         await e.edit(f"✍️ ابعت بيانات **{PAYMENT_GATEWAYS[k]}**:")
-    elif c.startswith("delpay_"):
-        data["payments"].pop(c[7:], None)
-        save_data(data)
-        await e.edit(*get_payment_panel())
-    elif c == "toggle_transfer":
-        data["transfer_active"] = not data["transfer_active"]
-        save_data(data)
-        await e.edit(*get_main_panel())
-    elif c == "menu_replies":
-        await e.edit(f"⚙️ الردود: {len(data['auto_replies'])}", buttons=[[Button.inline("➕ إضافة", b"add_reply"), Button.inline("🗑️ مسح", b"clear_replies")], [Button.inline("🔙 رجوع", b"main_menu")]])
-    elif c == "add_reply":
-        admin_state[ADMIN_ID] = "wait_trigger"
-        await e.edit("✍️ ابعت الكلمة:")
-    elif c == "clear_replies":
-        data["auto_replies"] = {}
