@@ -3,13 +3,27 @@ from datetime import datetime, timedelta, timezone
 from telethon import Button
 
 API_ID, API_HASH = 30011927, "a65d66aa36a7df66800e2201737e53ad"
-BOT_TOKEN, ADMIN_ID = "9083657603:AAEaDvw3oxHuHwqGDZfLsTmhwSBUvXsyT4o", 7472089649
+BOT_TOKEN, ADMIN_ID = "9063902915:AAGq8eeUlm3MhAlMWQeURcqbkdZ2EOSUdNU", 7472089649
 SESSION_STRING = "1BJWap1wBu2XHbs817kDRkrU1U7FYhx8v4KXeszXSr1FZys0ytCX3-bdn8wMDTbAPHtr-PqGC2ScTxkZ6nJxkLDJTA_yothGHkjaunhZKwzqU_ERWFIYHBco-QhxTJZdXqU_6BTEdF-TBhRx2FBBIDtKnQViTrqF_xf-vVJ9BkBOvt2lj8HJ7GkOzOu6ZXx75VU--q3XHevHTkOG_S-DoReGnSwa_PKb0wy1FOXIW7IOy4Yua_Db6o1nfqzkBzvHfGEieRxqAfXZ5Qt4vGZxXt1dew9rsK1RzhnC0UOhlxc17oOj9VG7RI9EaU1KuEU6wZ-B6d-RPrMVQjnS1gZ1cHJHwho4Ngzk= "
 DATA_FILE = "userbot_data.json"
 
-PAY_GW = {"binance": "Binance 💠", "bybit": "باي بيت 👑", "master_iq": "ماستر عراقي 👍", "sham_cash": "شام كاش ⬇️", "asiacell": "آسياسيل ❌", "zain_cash": "زين كاش ◀️", "tonkeeper": "تون كيبر ⚡️", "eg_networks": "شبكات مصرية 👋", "usdt": "USDT ⬅️", "gram_ton": "GRAM (TON) 🤝"}
-CLK_ST = {"bold": ("🤍", str.maketrans("0123456789", "𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗")), "double": ("🪬", str.maketrans("0123456789", "𝟘𝟙𝟚𝟛𝟜𝟝𝟞𝟟𝟠𝟡")), "mono": ("🇪🇬", str.maketrans("0123456789", "𝟶𝟷𝟸𝟹𝟺𝟻𝟼𝟽𝟾𝟿")), "circle": ("💠", str.maketrans("0123456789", "⓪①②③④⑤⑥⑦⑧⑨"))}
-EG_TZ = timezone(timedelta(hours=2))
+PAY_GW = {
+    "binance": "Binance 💠", "bybit": "باي بيت 👑", "master_iq": "ماستر عراقي 👍",
+    "sham_cash": "شام كاش ⬇️", "asiacell": "آسياسيل ❌", "zain_cash": "زين كاش ◀️",
+    "tonkeeper": "تون كيبر ⚡️", "usdt": "USDT ⬅️", "gram_ton": "GRAM (TON) 🤝",
+    "eg_orange": "اورنج كاش 🟠", "eg_vodafone": "فودافون كاش 🔴",
+    "eg_etisalat": "اتصالات كاش 🟢", "eg_wepay": "وي باي 🟣"
+}
+
+CLK_ST = {
+    "bold": ("🤍", str.maketrans("0123456789", "𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗")),
+    "double": ("🪬", str.maketrans("0123456789", "𝟘𝟙𝟚𝟛𝟜𝟝𝟞𝟟𝟠𝟡")),
+    "mono": ("🇪🇬", str.maketrans("0123456789", "𝟶𝟷𝟸𝟹𝟺𝟻𝟼𝟽𝟾𝟿")),
+    "circle": ("💠", str.maketrans("0123456789", "⓪①②③④⑤⑥⑦⑧⑨"))
+}
+
+EGYPT_TZ = timezone(timedelta(hours=2))
+EG_TZ = EGYPT_TZ
 
 def get_clk(k="bold"):
     n = datetime.now(EG_TZ)
@@ -72,6 +86,7 @@ def pay_ui(data):
         [Button.inline("USDT ⬅️", b"pay_usdt"), Button.inline("GRAM 🤝", b"pay_gram_ton")],
         [Button.inline("رجوع 👋", b"main_menu")]
     ]
+
 def eg_ui(data):
     return "🇪🇬 **الشبكات المصرية**\nاختار المحفظة لإدارتها:", [
         [Button.inline("اورنج كاش 🟠", b"pay_eg_orange"), Button.inline("فودافون كاش 🔴", b"pay_eg_vodafone")],
