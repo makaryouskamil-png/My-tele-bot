@@ -31,21 +31,9 @@ async def show_ui(e, ui_fn, edit=True):
 async def start_h(e):
     st_adm.pop(ADMIN_ID, None); await show_ui(e, main_ui, edit=False)
 
-@b_cli.on(events.InlineQuery)
-async def inl_h(e):
-    p = e.text.strip().split()
-    if len(p) == 2 and p[0].isdigit() and p[1].replace(".", "", 1).isdigit():
-        ph, am = p[0], p[1]
-        btns = [[Button.inline("فودافون 🔴", f"tr_vf_{ph}_{am}".encode())], [Button.inline("اورنج 🟠", f"tr_or_{ph}_{am}".encode())], [Button.inline("اتصالات 🟢", f"tr_et_{ph}_{am}".encode())]]
-        await e.answer([e.builder.article(title=f"تحويل {am} ج إلى {ph}", text=f"📲 **تحويل `{am}` ج للرقم `{ph}`**\n👇 اختار الشبكة:", buttons=btns)], cache_time=0)
-
 @b_cli.on(events.CallbackQuery)
 async def cb_h(e):
     c = e.data.decode()
-    if c.startswith("tr_"):
-        _, net, ph, am = c.split("_")
-        codes = {"vf": f"*9*7*{ph}*{am}#", "or": f"#7115*1*1*1*{ph}*{am}#", "et": f"*777*1*{ph}*{am}#"}
-        await e.edit(f"✅ **كود التحويل (اضغط للنسخ):**\n\n`{codes[net]}`"); return
     if e.sender_id != ADMIN_ID: return
     if c == "main_menu": st_adm.pop(ADMIN_ID, None); await show_ui(e, main_ui)
     elif c == "toggle_bot": data["active"] = not data["active"]; save_d(data); await show_ui(e, main_ui)
@@ -76,14 +64,28 @@ async def cb_h(e):
         k = c[7:]; data["payments"].pop(k, None); save_d(data)
         await show_ui(e, eg_ui if k.startswith("eg_") else pay_ui)
     elif c == "toggle_transfer": data["transfer_active"] = not data["transfer_active"]; save_d(data); await show_ui(e, main_ui)
-    elif c == "menu_replies": await e.edit(f"⚙️ الردود: {len(data['auto_replies'])}", buttons=[[Button.inline("➕ إضافة", b"add_reply"), Button.inline("🗑️ مسح", b"clear_replies")], [Button.inline("🔙 رجوع", b"main_menu")]])
-    elif c == "add_reply": st_adm[ADMIN_ID] = "wait_trigger"; await e.edit("✍️ ابعت الكلمة:")
+    elif c == "menu_replies":
+        reps = data.get("auto_replies", {})
+        if reps:
+            rep_txt = "\n\n".join([f"🔹 **الكلمة:** `{k}`\n💬 **الرد:** {v}" for k, v in reps.items()])
+        else:
+            rep_txt = "لا توجد ردود مضافة حالياً."
+        await e.edit(f"⚙️ **الردود التلقائية ({len(reps)}):**\n\n{rep_txt}", buttons=[[Button.inline("➕ إضافة رد", b"add_reply"), Button.inline("🗑️ مسح الكل", b"clear_replies")], [Button.inline("🔙 رجوع", b"main_menu")]])
+    elif c == "add_reply": st_adm[ADMIN_ID] = "wait_trigger"; await e.edit("✍️ ابعت الكلمة المفتاحية:")
     elif c == "clear_replies": data["auto_replies"] = {}; save_d(data); await show_ui(e, main_ui)
     elif c == "menu_welcome": await e.edit(f"⚠️ الترحيب ({'✅' if data['welcome_active'] else '❌'}):\n`{data['welcome_msg']}`", buttons=[[Button.inline("تفعيل/تعطيل", b"toggle_welcome"), Button.inline("✏️ تعديل", b"edit_welcome")], [Button.inline("🔙 رجوع", b"main_menu")]])
     elif c == "toggle_welcome": data["welcome_active"] = not data["welcome_active"]; save_d(data); await show_ui(e, main_ui)
     elif c == "edit_welcome": st_adm[ADMIN_ID] = "wait_welcome"; await e.edit("✍️ ابعت نص الترحيب:")
-    elif c == "currency_rates": await e.edit(f"💲 1$ = **{get_usdt(data)} جنيه مصري**", buttons=[[Button.inline("🔄 تحديث", b"currency_rates"), Button.inline("✏️ سعر يدوي", b"edit_usdt")], [Button.inline("🔙 رجوع", b"main_menu")]])
-    elif c == "edit_usdt": st_adm[ADMIN_ID] = "wait_usdt"; await e.edit("✍️ ابعت السعر:")
+    elif c == "currency_rates":
+        await asyncio.to_thread(update_binance_rates, data)
+        msg = (
+            f"💲 **أسعار USDT اللحظية (Binance P2P):**\n\n"
+            f"🔴 **فودافون كاش:** `{LIVE_RATES['vf']}` جنيه مصري\n"
+            f"🟣 **إنستا باي:** `{LIVE_RATES['ip']}` جنيه مصري\n"
+            f"⚙️ **السعر الاحتياطي اليدوي:** `{data.get('manual_usdt_rate', 50.0)}` جنيه"
+        )
+        await e.edit(msg, buttons=[[Button.inline("🔄 تحديث الآن", b"currency_rates"), Button.inline("✏️ سعر يدوي", b"edit_usdt")], [Button.inline("🔙 رجوع", b"main_menu")]])
+    elif c == "edit_usdt": st_adm[ADMIN_ID] = "wait_usdt"; await e.edit("✍️ ابعت السعر الاحتياطي:")
     elif c == "menu_muted": await e.edit(f"🔇 المكتومين: {len(data['muted_users'])}", buttons=[[Button.inline("➕ كتم ID", b"add_mute"), Button.inline("🗑️ مسح", b"clear_mute")], [Button.inline("🔙 رجوع", b"main_menu")]])
     elif c == "add_mute": st_adm[ADMIN_ID] = "wait_mute"; await e.edit("✍️ ابعت الـ ID:")
     elif c == "clear_mute": data["muted_users"] = []; save_d(data); await show_ui(e, main_ui)
@@ -109,9 +111,9 @@ async def adm_h(e):
     if st.startswith("wait_pay_"):
         k = st[9:]; data["payments"][k] = e.text.strip(); save_d(data); st_adm.pop(ADMIN_ID, None)
         bk = b"pay_eg_networks" if k.startswith("eg_") else b"menu_payment"
-        await e.respond("تم حفظ بيانات المحفظة.", buttons=[[Button.inline("رجوع ↩️", bk)]])
+        await e.respond("✅ تم حفظ بيانات المحفظة.", buttons=[[Button.inline("رجوع ↩️", bk)]])
     elif st == "wait_trigger": st_adm["tmp"] = e.text.strip(); st_adm[ADMIN_ID] = "wait_resp"; await e.respond("✍️ ابعت الرد:")
-    elif st == "wait_resp": data["auto_replies"][st_adm.pop("tmp")] = e.text; save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
+    elif st == "wait_resp": data["auto_replies"][st_adm.pop("tmp")] = e.text; save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم حفظ الرد!", buttons=main_ui(data)[1])
     elif st == "wait_welcome": data["welcome_msg"] = e.text; save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
     elif st == "wait_usdt": data["manual_usdt_rate"] = float(e.text.strip()); save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
     elif st == "wait_mute": data["muted_users"].append(int(e.text.strip())); save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
@@ -127,7 +129,15 @@ async def adm_h(e):
     elif st == "wait_ap_del": data["auto_post_delay"] = int(e.text.strip()); data["auto_post_active"] = True; save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
 
 @u_cli.on(events.NewMessage(incoming=True))
-async def u_in(e): await handle_private(e, u_cli, b_cli, data, cache, BOT_UN)
+async def u_in(e):
+    await handle_private(e, u_cli, b_cli, data, cache, BOT_UN)
+
+@u_cli.on(events.NewMessage(outgoing=True))
+async def u_out(e):
+    await handle_outgoing(e, u_cli, data)
+
+@u_cli.on(events.MessageDeleted())
+async def del_h(e):
 @u_cli.on(events.NewMessage(incoming=True))
 async def u_in(e):
     await handle_private(e, u_cli, b_cli, data, cache, BOT_UN)
@@ -152,6 +162,11 @@ async def edit_h(e):
         if old != new:
             cache[e.id]["text"] = new
             await b_cli.send_message(ADMIN_ID, f"✏️ **تعديل رسالة!**\n👤 {inf['name']}\n📜 قبل: `{old}`\n🆕 بعد: `{new}`")
+
+async def rates_loop():
+    while True:
+        await asyncio.to_thread(update_binance_rates, data)
+        await asyncio.sleep(3)
 
 async def bg():
     lp = 0
@@ -179,6 +194,6 @@ async def main():
     await u_cli.start()
     BOT_UN = (await b_cli.get_me()).username
     print("OK:", BOT_UN)
-    await asyncio.gather(b_cli.run_until_disconnected(), u_cli.run_until_disconnected(), bg())
+    await asyncio.gather(b_cli.run_until_disconnected(), u_cli.run_until_disconnected(), bg(), rates_loop())
 
 asyncio.run(main())
