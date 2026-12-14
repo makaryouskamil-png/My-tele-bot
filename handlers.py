@@ -1,4 +1,4 @@
-import asyncio, re
+import asyncio, re, html
 from config import *
 
 async def handle_private(e, u_cli, b_cli, data, cache, bot_un):
@@ -21,10 +21,17 @@ async def handle_private(e, u_cli, b_cli, data, cache, bot_un):
     txt = (e.raw_text or "").strip()
     if not txt:
         return
-    if data["payment_active"] and data["payments"] and any(w in txt for w in ["دفع", "طرق الدفع", "احول فين", "حسابك", "محفظة"]):
-        pay_list = "\n\n".join([f"🔹 **{PAY_GW[k]}**\n`{v.strip()}`" for k, v in data["payments"].items() if v.strip()])
-        await e.reply(f"💳 **طرق الدفع المتاحة (اضغط على الكود للنسخ):**\n\n{pay_list}")
-        return
+    if data["payment_active"] and data["payments"] and any(w in txt for w in ["دفع", "طرق الدفع", "احول فين", "حسابك", "محفظة", "كاشك"]):
+        items = []
+        for k, v in data["payments"].items():
+            if v.strip():
+                gw_name = html.escape(PAY_GW.get(k, k))
+                clean_code = html.escape(v.strip())
+                items.append(f"🔹 <b>{gw_name}</b>\n<code>{clean_code}</code>")
+        if items:
+            pay_list = "\n\n".join(items)
+            await e.reply(f"💳 <b>طرق الدفع المتاحة (اضغط على الكود للنسخ):</b>\n\n{pay_list}", parse_mode="html")
+            return
     dm = re.match(r"^(?:\$|usdt)?\s*(\d+(?:\.\d+)?)\s*(?:\$|دولار|usdt)?$", txt, re.I)
     if dm and any(x in txt.lower() for x in ["$", "دولار", "usdt"]):
         usd = float(dm.group(1))
