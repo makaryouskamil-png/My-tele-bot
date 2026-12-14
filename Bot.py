@@ -126,3 +126,95 @@ async def u_in(e):
         if data["welcome_active"]: await e.reply(data["welcome_msg"])
     txt = (e.raw_text or "").strip()
     if not txt: return
+    if data["payment_active"] and data["payments"] and any(w in txt for w in ["دفع", "طرق الدفع", "احول فين", "حسابك", "محفظة"]):
+        await e.reply("💳 **طرق الدفع المتاحة:**\n\n" + "\n".join([f"🔹 **{PAY_GW[k]}:** `{v}`" for k, v in data["payments"].items() if v.strip()]))
+        return
+    dm = re.match(r"^(?:\$|usdt)?\s*(\d+(?:\.\d+)?)\s*(?:\$|دولار|usdt)?$", txt, re.I)
+    if dm and any(x in txt.lower() for x in ["$", "دولار", "usdt"]):
+        usd = float(dm.group(1))
+        await e.reply(f"💵 **{usd:g}$ = {round(usd * get_usdt(data), 2):g} جنيه مصري**")
+        return
+    if data["transfer_active"]:
+        ls = [l.strip() for l in txt.splitlines() if l.strip()]
+        if len(ls) == 2 and re.match(r"^01\d{8}$", ls[0]) and ls[1].replace(".", "", 1).isdigit():
+            try:
+                res = await u_cli.inline_query(BOT_UN, f"{ls[0]} {ls[1]}")
+                if res:
+                    await res[0].click(e.chat_id, reply_to=e.id)
+                    return
+            except Exception:
+                await e.reply(f"🔴 `*9*7*{ls[0]}*{ls[1]}#`\n🟠 `#7115*1*1*1*{ls[0]}*{ls[1]}#`\n🟢 `*777*1*{ls[0]}*{ls[1]}#`")
+                return
+    if txt in data["auto_replies"]:
+        await e.reply(data["auto_replies"][txt])
+
+@u_cli.on(events.MessageDeleted())
+async def del_h(e):
+    if data["active"] and data["anti_delete"]:
+        for i in e.deleted_ids:
+            if i in cache:
+                inf = cache.pop(i)
+                await b_cli.send_message(ADMIN_ID, f"🗑️ **رسالة محذوفة!**\n👤 {inf['name']} (`{inf['id']}`)\n💬 `{inf['text']}`")
+
+@u_cli.on(events.MessageEdited(incoming=True))
+async def edit_h(e):
+    if data["active"] and data["anti_delete"] and e.is_private and e.id in cache:
+        inf = cache[e.id]
+        old, new = inf["text"], e.raw_text or "[ميديا]"
+        if old != new:
+            cache[e.id]["text"] = new
+            await b_cli.send_message(ADMIN_ID, f"✏️ **تعديل رسالة!**\n👤 {inf['name']}\n📜 قبل: `{old}`\n🆕 بعد: `{new}`")
+
+@u_cli.on(events.NewMessage(outgoing=True))
+async def u_out(e):
+    if not data["active"]:
+        return
+    txt = (e.raw_text or "").strip()
+    if txt == ".تاك" and e.is_group and data["mention_all"]:
+        await e.delete()
+        m = ""
+        async for u in u_cli.iter_participants(e.chat_id, limit=50):
+            if not u.bot:
+                m += f"[{u.first_name}](tg://user?id={u.id}) • "
+        if m:
+            await u_cli.send_message(e.chat_id, m)
+    elif any(o in txt for o in ["+", "-", "*", "/"]) and all(c in "0123456789+-*/(). " for c in txt):
+        try:
+            await e.edit(f"{txt} = **{eval(txt)}**")
+        except Exception:
+            pass
+    elif data["bold_mode"] and txt and not txt.startswith("**"):
+        try:
+            await e.edit(f"**{txt}**")
+        except Exception:
+            pass
+
+async def bg():
+    lp = 0
+    while True:
+        await asyncio.sleep(60 - datetime.now(EG_TZ).second)
+        if not data["active"]:
+            continue
+        if data["live_clock"]:
+            await upd_clk()
+        if data["auto_post_active"] and data["auto_post_msg"]:
+            lp += 1
+            if lp >= data["auto_post_delay"]:
+                lp = 0
+                async for d in u_cli.iter_dialogs():
+                    if d.is_group:
+                        try:
+                            await u_cli.send_message(d.id, data["auto_post_msg"])
+                            await asyncio.sleep(3)
+                        except Exception:
+                            pass
+
+async def main():
+    global BOT_UN
+    await b_cli.start(bot_token=BOT_TOKEN)
+    await u_cli.start()
+    BOT_UN = (await b_cli.get_me()).username
+    print("OK:", BOT_UN)
+    await asyncio.gather(b_cli.run_until_disconnected(), u_cli.run_until_disconnected(), bg())
+
+asyncio.run(main())
