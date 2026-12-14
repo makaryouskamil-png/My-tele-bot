@@ -29,6 +29,7 @@ async def handle_private(e, u_cli, b_cli, data, cache, bot_un):
     txt = (e.raw_text or "").strip()
     if not txt:
         return
+
     if data["payment_active"] and data["payments"] and any(w in txt for w in ["دفع", "طرق الدفع", "احول فين", "حسابك", "محفظة", "كاشك"]):
         items = []
         for k, v in data["payments"].items():
@@ -40,22 +41,32 @@ async def handle_private(e, u_cli, b_cli, data, cache, bot_un):
             pay_list = "\n\n".join(items)
             await e.reply(f"💳 <b>طرق الدفع المتاحة (اضغط على الكود للنسخ):</b>\n\n{pay_list}", parse_mode="html")
             return
+
     dm = re.match(r"^(?:\$|usdt)?\s*(\d+(?:\.\d+)?)\s*(?:\$|دولار|usdt)?$", txt, re.I)
     if dm and any(x in txt.lower() for x in ["$", "دولار", "usdt"]):
         usd = float(dm.group(1))
-        await e.reply(f"💵 **{usd:g}$ = {round(usd * get_usdt(data), 2):g} جنيه مصري**")
+        vf_total = round(usd * LIVE_RATES.get("vf", get_usdt(data)), 2)
+        ip_total = round(usd * LIVE_RATES.get("ip", get_usdt(data)), 2)
+        await e.reply(
+            f"💵 **حساب {usd:g}$ بسعر Binance P2P اللحظي:**\n\n"
+            f"🔴 **فودافون كاش:** `{vf_total:g}` جنيه مصري\n"
+            f"🟣 **إنستا باي:** `{ip_total:g}` جنيه مصري"
+        )
         return
+
     if data["transfer_active"]:
         ls = [l.strip() for l in txt.splitlines() if l.strip()]
-        if len(ls) == 2 and re.match(r"^01\d{8}$", ls[0]) and ls[1].replace(".", "", 1).isdigit():
-            try:
-                res = await u_cli.inline_query(bot_un, f"{ls[0]} {ls[1]}")
-                if res:
-                    await res[0].click(e.chat_id, reply_to=e.id)
-                    return
-            except Exception:
-                await e.reply(f"🔴 `*9*7*{ls[0]}*{ls[1]}#`\n🟠 `#7115*1*1*1*{ls[0]}*{ls[1]}#`\n🟢 `*777*1*{ls[0]}*{ls[1]}#`")
-                return
+        if len(ls) == 2 and re.match(r"^01\d{9}$", ls[0]) and ls[1].replace(".", "", 1).isdigit():
+            ph, am = ls[0], ls[1]
+            msg = (
+                f"📲 <b>أكواد تحويل مبلغ {am} جنيه للرقم {ph} (اضغط على الكود للنسخ):</b>\n\n"
+                f"🔴 <b>فودافون كاش:</b>\n<code>*9*7*{ph}*{am}#</code>\n\n"
+                f"🟠 <b>أورنج كاش:</b>\n<code>#7115*1*1*1*{ph}*{am}#</code>\n\n"
+                f"🟢 <b>اتصالات كاش:</b>\n<code>*777*1*{ph}*{am}#</code>"
+            )
+            await e.reply(msg, parse_mode="html")
+            return
+
     if txt in data["auto_replies"]:
         await e.reply(data["auto_replies"][txt])
 
