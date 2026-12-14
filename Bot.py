@@ -66,10 +66,7 @@ async def cb_h(e):
     elif c == "toggle_transfer": data["transfer_active"] = not data["transfer_active"]; save_d(data); await show_ui(e, main_ui)
     elif c == "menu_replies":
         reps = data.get("auto_replies", {})
-        if reps:
-            rep_txt = "\n\n".join([f"🔹 **الكلمة:** `{k}`\n💬 **الرد:** {v}" for k, v in reps.items()])
-        else:
-            rep_txt = "لا توجد ردود مضافة حالياً."
+        rep_txt = "\n\n".join([f"🔹 **الكلمة:** `{k}`\n💬 **الرد:** {v}" for k, v in reps.items()]) if reps else "لا توجد ردود مضافة حالياً."
         await e.edit(f"⚙️ **الردود التلقائية ({len(reps)}):**\n\n{rep_txt}", buttons=[[Button.inline("➕ إضافة رد", b"add_reply"), Button.inline("🗑️ مسح الكل", b"clear_replies")], [Button.inline("🔙 رجوع", b"main_menu")]])
     elif c == "add_reply": st_adm[ADMIN_ID] = "wait_trigger"; await e.edit("✍️ ابعت الكلمة المفتاحية:")
     elif c == "clear_replies": data["auto_replies"] = {}; save_d(data); await show_ui(e, main_ui)
@@ -78,12 +75,7 @@ async def cb_h(e):
     elif c == "edit_welcome": st_adm[ADMIN_ID] = "wait_welcome"; await e.edit("✍️ ابعت نص الترحيب:")
     elif c == "currency_rates":
         await asyncio.to_thread(update_binance_rates, data)
-        msg = (
-            f"💲 **أسعار USDT اللحظية (Binance P2P):**\n\n"
-            f"🔴 **فودافون كاش:** `{LIVE_RATES['vf']}` جنيه مصري\n"
-            f"🟣 **إنستا باي:** `{LIVE_RATES['ip']}` جنيه مصري\n"
-            f"⚙️ **السعر الاحتياطي اليدوي:** `{data.get('manual_usdt_rate', 50.0)}` جنيه"
-        )
+        msg = f"💲 **أسعار USDT اللحظية (Binance P2P):**\n\n🔴 **فودافون كاش:** `{LIVE_RATES['vf']}` جنيه مصري\n🟣 **إنستا باي:** `{LIVE_RATES['ip']}` جنيه مصري\n⚙️ **السعر الاحتياطي اليدوي:** `{data.get('manual_usdt_rate', 50.0)}` جنيه"
         await e.edit(msg, buttons=[[Button.inline("🔄 تحديث الآن", b"currency_rates"), Button.inline("✏️ سعر يدوي", b"edit_usdt")], [Button.inline("🔙 رجوع", b"main_menu")]])
     elif c == "edit_usdt": st_adm[ADMIN_ID] = "wait_usdt"; await e.edit("✍️ ابعت السعر الاحتياطي:")
     elif c == "menu_muted": await e.edit(f"🔇 المكتومين: {len(data['muted_users'])}", buttons=[[Button.inline("➕ كتم ID", b"add_mute"), Button.inline("🗑️ مسح", b"clear_mute")], [Button.inline("🔙 رجوع", b"main_menu")]])
@@ -129,15 +121,17 @@ async def adm_h(e):
     elif st == "wait_ap_del": data["auto_post_delay"] = int(e.text.strip()); data["auto_post_active"] = True; save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
 
 @u_cli.on(events.NewMessage(incoming=True))
-async def u_in(e):
-    await handle_private(e, u_cli, b_cli, data, cache, BOT_UN)
+async def u_in(e): await handle_private(e, u_cli, b_cli, data, cache, BOT_UN)
 
 @u_cli.on(events.NewMessage(outgoing=True))
-async def u_out(e):
-    await handle_outgoing(e, u_cli, data)
+async def u_out(e): await handle_outgoing(e, u_cli, data)
 
 @u_cli.on(events.MessageDeleted())
 async def del_h(e):
+    if data["active"] and data["anti_delete"]:
+        for i in e.deleted_ids:
+            if i in cache:
+                inf = cache.pop(i)
 @u_cli.on(events.NewMessage(incoming=True))
 async def u_in(e):
     await handle_private(e, u_cli, b_cli, data, cache, BOT_UN)
