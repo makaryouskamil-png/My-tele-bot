@@ -22,7 +22,8 @@ async def handle_private(e, u_cli, b_cli, data, cache, bot_un):
     if not txt:
         return
     if data["payment_active"] and data["payments"] and any(w in txt for w in ["دفع", "طرق الدفع", "احول فين", "حسابك", "محفظة"]):
-        await e.reply("💳 **طرق الدفع المتاحة:**\n\n" + "\n".join([f"🔹 **{PAY_GW[k]}:** `{v}`" for k, v in data["payments"].items() if v.strip()]))
+        pay_list = "\n\n".join([f"🔹 **{PAY_GW[k]}**\n`{v.strip()}`" for k, v in data["payments"].items() if v.strip()])
+        await e.reply(f"💳 **طرق الدفع المتاحة (اضغط على الكود للنسخ):**\n\n{pay_list}")
         return
     dm = re.match(r"^(?:\$|usdt)?\s*(\d+(?:\.\d+)?)\s*(?:\$|دولار|usdt)?$", txt, re.I)
     if dm and any(x in txt.lower() for x in ["$", "دولار", "usdt"]):
