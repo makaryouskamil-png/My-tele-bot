@@ -1,13 +1,15 @@
 import asyncio, re, html
 from config import *
 
+seen_msgs = set()
+
 async def handle_private(e, u_cli, b_cli, data, cache, bot_un):
-    if not data["active"] or not e.is_private:
+    if e.id in seen_msgs:
         return
-    s = await e.get_sender()
-    if not s or getattr(s, "bot", False):
-        return
-    cache[e.id] = {"name": getattr(s, "first_name", "") or "", "id": s.id, "text": e.raw_text or "[ميديا]"}
+    seen_msgs.add(e.id)
+    if len(seen_msgs) > 1000:
+        seen_msgs.clear()
+
     if len(cache) > 2000:
         cache.pop(next(iter(cache)))
     if s.id in data["muted_users"] or any(b in (e.raw_text or "") for b in data["banned_words"]):
