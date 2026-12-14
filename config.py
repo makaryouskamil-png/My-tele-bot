@@ -1,0 +1,74 @@
+import os, json, urllib.request
+from datetime import datetime, timedelta, timezone
+from telethon import Button
+
+API_ID, API_HASH = 30011927, "a65d66aa36a7df66800e2201737e53ad"
+BOT_TOKEN, ADMIN_ID = "9063902915:AAGq8eeUlm3MhAlMWQeURcqbkdZ2EOSUdNU", 7472089649
+SESSION_STRING = "1BJWap1sBuw9YOgeooDwxh3Fh27YcVZZqXZ9akniCGN1DomVzpiPqkXnCBtZjQ4tP_FpoUKPCwpUwTYM4ssPD0K-UEscKXrS2D1oKzhm3NRPnXLu7zvzBAUzov3RD7J5A9hTyEhrVSQQbx7HnFLZgAbl7qchdTqjGLs_Xd1Wa6uCltGutw2UnI84NdDNdyXFQlj3oigBidArd4wIBqX14ymabXnj6HLubJ7bcEU6ul-_70Wk_FKw64pshuyCEakUUCg9Od1tTnxHJLpw8rn39hC_DGy4o4vcZD4dOKnfQzgOGMJZahAz4YJiZsA6Tl2zHtwEaTusehoOJxkMLkiTBvfOsNvm1mLk="
+DATA_FILE = "userbot_data.json"
+
+PAY_GW = {"binance": "Binance 💠", "bybit": "باي بيت 👑", "master_iq": "ماستر عراقي 👍", "sham_cash": "شام كاش ⬇️", "asiacell": "آسياسيل ❌", "zain_cash": "زين كاش ◀️", "tonkeeper": "تون كيبر ⚡️", "eg_networks": "شبكات مصرية 👋", "usdt": "USDT ⬅️", "gram_ton": "GRAM (TON) 🤝"}
+CLK_ST = {"bold": ("🤍", str.maketrans("0123456789", "𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗")), "double": ("🪬", str.maketrans("0123456789", "𝟘𝟙𝟚𝟛𝟜𝟝𝟞𝟟𝟠𝟡")), "mono": ("🇪🇬", str.maketrans("0123456789", "𝟶𝟷𝟸𝟹𝟺𝟻𝟼𝟽𝟾𝟿")), "circle": ("💠", str.maketrans("0123456789", "⓪①②③④⑤⑥⑦⑧⑨"))}
+EG_TZ = timezone(timedelta(hours=2))
+
+def get_clk(k="bold"):
+    n = datetime.now(EG_TZ)
+    raw = (n.strftime("%I").lstrip("0") or "12") + ":" + n.strftime("%M")
+    em, tr = CLK_ST.get(k, CLK_ST["bold"])
+    return raw.translate(tr) + " " + em
+
+def load_d():
+    d = {"active": True, "welcome_active": False, "welcome_msg": "أهلاً بيك 👋", "welcomed_users": [], "auto_replies": {}, "muted_users": [], "banned_words": [], "payment_active": True, "payments": {}, "transfer_active": True, "manual_usdt_rate": 50.0, "social_links": "روابط السوشيال...", "live_clock": False, "clock_style": "bold", "orig_last_name": "", "bold_mode": False, "anti_delete": True, "mention_all": True, "auto_post_active": False, "auto_post_msg": "", "auto_post_delay": 60}
+    if os.path.exists(DATA_FILE):
+        with open(DATA_FILE, "r", encoding="utf-8") as f: d.update(json.load(f))
+    return d
+
+def save_d(d):
+    with open(DATA_FILE, "w", encoding="utf-8") as f: json.dump(d, f, ensure_ascii=False, indent=2)
+
+def get_usdt(data):
+    try:
+        u = "https://binance.com"
+        p = json.dumps({"asset": "USDT", "fiat": "EGP", "merchantCheck": False, "page": 1, "payTypes": [], "rows": 5, "tradeType": "BUY"}).encode()
+        req = urllib.request.Request(u, data=p, headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            pr = [float(i["adv"]["price"]) for i in json.loads(r.read().decode()).get("data", [])]
+            if pr: return round(sum(pr) / len(pr), 2)
+    except Exception: pass
+    return float(data.get("manual_usdt_rate", 50.0))
+
+def main_ui(data):
+    s = "مفعّل ✅" if data["active"] else "معطّل ❌"
+    return f"🎛️ **لوحة التحكم**\n💎 الحالة: {s}", [
+        [Button.inline("التفعيل والتعطيل 👑", b"toggle_bot")],
+        [Button.inline("الردود التلقائية ⚙️", b"menu_replies"), Button.inline("رسالة الترحيب ⚠️", b"menu_welcome")],
+        [Button.inline("المكتومين 🔇", b"menu_muted"), Button.inline("الكلمات الممنوعة 🤬", b"menu_banned")],
+        [Button.inline("الإذاعة 📢", b"broadcast"), Button.inline("السوشيال ميديا 💢", b"menu_social")],
+        [Button.inline("أسعار العملات 💲", b"currency_rates"), Button.inline("طرق الدفع 💳", b"menu_payment")],
+        [Button.inline("الآلة الحاسبة ◀️", b"info_calc"), Button.inline(f"التحويل ({'✅' if data['transfer_active'] else '❌'})", b"toggle_transfer")],
+        [Button.inline("الخط العريض ◀️", b"toggle_bold"), Button.inline("الساعة الحية 🕒", b"menu_clock")],
+        [Button.inline(f"رصد الحذف ({'✅' if data['anti_delete'] else '❌'})", b"toggle_antidel"), Button.inline(f"المنشن ({'✅' if data['mention_all'] else '❌'})", b"toggle_mention")],
+        [Button.inline("نشر تلقائياً 📣", b"menu_autopost")]
+    ]
+
+def clk_ui(data):
+    tb = "تعطيل الساعة 👑" if data["live_clock"] else "تفعيل الساعة 👑"
+    c = data.get("clock_style", "bold")
+    return "🕒 **الساعة الحية**\nاختار الشكل:", [
+        [Button.inline(tb, b"toggle_clock_sec")],
+        [Button.inline(get_clk("bold") + (" ✅" if c == "bold" else ""), b"clk_bold"), Button.inline(get_clk("double") + (" ✅" if c == "double" else ""), b"clk_double")],
+        [Button.inline(get_clk("mono") + (" ✅" if c == "mono" else ""), b"clk_mono"), Button.inline(get_clk("circle") + (" ✅" if c == "circle" else ""), b"clk_circle")],
+        [Button.inline("رجوع 👋", b"main_menu")]
+    ]
+
+def pay_ui(data):
+    tl = "تعطيل الدفع 👑" if data["payment_active"] else "تفعيل الدفع 👑"
+    return "💳 **طرق الدفع**\nاختار الوسيلة:", [
+        [Button.inline(tl, b"toggle_payment_sec")],
+        [Button.inline("Binance 💠", b"pay_binance"), Button.inline("باي بيت 👑", b"pay_bybit")],
+        [Button.inline("ماستر عراقي 👍", b"pay_master_iq"), Button.inline("شام كاش ⬇️", b"pay_sham_cash")],
+        [Button.inline("آسياسيل ❌", b"pay_asiacell"), Button.inline("زين كاش ◀️", b"pay_zain_cash")],
+        [Button.inline("تون كيبر ⚡️", b"pay_tonkeeper"), Button.inline("شبكات مصرية 👋", b"pay_eg_networks")],
+        [Button.inline("USDT ⬅️", b"pay_usdt"), Button.inline("GRAM 🤝", b"pay_gram_ton")],
+        [Button.inline("رجوع 👋", b"main_menu")]
+    ]
