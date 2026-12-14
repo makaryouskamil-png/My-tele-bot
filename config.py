@@ -4,7 +4,7 @@ from telethon import Button
 
 API_ID, API_HASH = 30011927, "a65d66aa36a7df66800e2201737e53ad"
 BOT_TOKEN, ADMIN_ID = "9083657603:AAEaDvw3oxHuHwqGDZfLsTmhwSBUvXsyT4o", 7472089649
-SESSION_STRING = "1BJWap1sBu2j7ORBJOt5GELk5i1qTzKYomO3C6TKOQymjoD432bd4BLnsr8XYxtbKxr0KUWowA9UOEK6MF_cPpkaSrDY1VwZXxYshGn-hnLsTsCNF_kXu4F7nhwNbYV3ngrOjYq0194s9wb3jG0AL7IcUZKzN_dEyLCX3ZYb-BaxINd0AvzffRFh8zpiVRvuq2Ob73rmSQQg6QZ2vo2Rn4o5DAiP6lC8E0B6f24SlJhmqzPnmu_TD2lqm_5ZNN_Ffoen2gssC_AVHdhQXWcbf1OW3yYff3YHJAzc5i3hw3k5XssN2s0Jof2ELj_T2g1gTytNwGnTGfS_oKY6xpYvXwY9fh-gkDT4="
+SESSION_STRING = "1BJWap1wBu2XHbs817kDRkrU1U7FYhx8v4KXeszXSr1FZys0ytCX3-bdn8wMDTbAPHtr-PqGC2ScTxkZ6nJxkLDJTA_yothGHkjaunhZKwzqU_ERWFIYHBco-QhxTJZdXqU_6BTEdF-TBhRx2FBBIDtKnQViTrqF_xf-vVJ9BkBOvt2lj8HJ7GkOzOu6ZXx75VU--q3XHevHTkOG_S-DoReGnSwa_PKb0wy1FOXIW7IOy4Yua_Db6o1nfqzkBzvHfGEieRxqAfXZ5Qt4vGZxXt1dew9rsK1RzhnC0UOhlxc17oOj9VG7RI9EaU1KuEU6wZ-B6d-RPrMVQjnS1gZ1cHJHwho4Ngzk= "
 DATA_FILE = "userbot_data.json"
 
 PAY_GW = {"binance": "Binance 💠", "bybit": "باي بيت 👑", "master_iq": "ماستر عراقي 👍", "sham_cash": "شام كاش ⬇️", "asiacell": "آسياسيل ❌", "zain_cash": "زين كاش ◀️", "tonkeeper": "تون كيبر ⚡️", "eg_networks": "شبكات مصرية 👋", "usdt": "USDT ⬅️", "gram_ton": "GRAM (TON) 🤝"}
