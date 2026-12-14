@@ -106,8 +106,8 @@ async def adm_h(e):
     if e.text and e.text.startswith("/"): return
     st = st_adm.get(ADMIN_ID)
     if not st: return
-        if st.startswith("wait_pay_"):
-        k = st[9:]; data["payments"][k] = e.text; save_d(data); st_adm.pop(ADMIN_ID, None)
+    if st.startswith("wait_pay_"):
+        k = st[9:]; data["payments"][k] = e.text.strip(); save_d(data); st_adm.pop(ADMIN_ID, None)
         bk = b"pay_eg_networks" if k.startswith("eg_") else b"menu_payment"
         await e.respond("تم حفظ بيانات المحفظة.", buttons=[[Button.inline("رجوع ↩️", bk)]])
     elif st == "wait_trigger": st_adm["tmp"] = e.text.strip(); st_adm[ADMIN_ID] = "wait_resp"; await e.respond("✍️ ابعت الرد:")
@@ -128,8 +128,10 @@ async def adm_h(e):
 
 @u_cli.on(events.NewMessage(incoming=True))
 async def u_in(e): await handle_private(e, u_cli, b_cli, data, cache, BOT_UN)
+@u_cli.on(events.NewMessage(incoming=True))
+async def u_in(e):
+    await handle_private(e, u_cli, b_cli, data, cache, BOT_UN)
 
-@u_cli.on(events.NewMessage(outgoing=True))
 @u_cli.on(events.NewMessage(outgoing=True))
 async def u_out(e):
     await handle_outgoing(e, u_cli, data)
