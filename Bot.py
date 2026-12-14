@@ -22,10 +22,14 @@ async def upd_clk():
         try: await u_cli(UpdateProfileRequest(last_name=get_clk(data.get("clock_style", "bold"))))
         except Exception: pass
 
+async def show_ui(e, ui_fn, edit=True):
+    t, b = ui_fn(data)
+    await (e.edit(t, buttons=b) if edit else e.respond(t, buttons=b))
+
 @b_cli.on(events.NewMessage(pattern="/start", from_users=ADMIN_ID))
 async def start_h(e):
     st_adm.pop(ADMIN_ID, None)
-    await e.respond(*main_ui(data))
+    await show_ui(e, main_ui, edit=False)
 
 @b_cli.on(events.InlineQuery)
 async def inl_h(e):
@@ -41,12 +45,11 @@ async def cb_h(e):
     if c.startswith("tr_"):
         _, net, ph, am = c.split("_")
         codes = {"vf": f"*9*7*{ph}*{am}#", "or": f"#7115*1*1*1*{ph}*{am}#", "et": f"*777*1*{ph}*{am}#"}
-        await e.edit(f"✅ **كود التحويل (اضغط للنسخ):**\n\n`{codes[net]}`")
-        return
+        await e.edit(f"✅ **كود التحويل (اضغط للنسخ):**\n\n`{codes[net]}`"); return
     if e.sender_id != ADMIN_ID: return
-    if c == "main_menu": st_adm.pop(ADMIN_ID, None); await e.edit(*main_ui(data))
-    elif c == "toggle_bot": data["active"] = not data["active"]; save_d(data); await e.edit(*main_ui(data))
-    elif c == "menu_clock": await e.edit(*clk_ui(data))
+    if c == "main_menu": st_adm.pop(ADMIN_ID, None); await show_ui(e, main_ui)
+    elif c == "toggle_bot": data["active"] = not data["active"]; save_d(data); await show_ui(e, main_ui)
+    elif c == "menu_clock": await show_ui(e, clk_ui)
     elif c == "toggle_clock_sec":
         if not data["live_clock"]:
             me = await u_cli.get_me()
@@ -56,38 +59,38 @@ async def cb_h(e):
             data["live_clock"] = False; save_d(data)
             try: await u_cli(UpdateProfileRequest(last_name=data.get("orig_last_name", "")))
             except Exception: pass
-        await e.edit(*clk_ui(data))
-    elif c.startswith("clk_"): data["clock_style"] = c[4:]; save_d(data); await upd_clk(); await e.edit(*clk_ui(data))
-    elif c == "menu_payment": st_adm.pop(ADMIN_ID, None); await e.edit(*pay_ui(data))
-    elif c == "toggle_payment_sec": data["payment_active"] = not data["payment_active"]; save_d(data); await e.edit(*pay_ui(data))
+        await show_ui(e, clk_ui)
+    elif c.startswith("clk_"): data["clock_style"] = c[4:]; save_d(data); await upd_clk(); await show_ui(e, clk_ui)
+    elif c == "menu_payment": st_adm.pop(ADMIN_ID, None); await show_ui(e, pay_ui)
+    elif c == "toggle_payment_sec": data["payment_active"] = not data["payment_active"]; save_d(data); await show_ui(e, pay_ui)
     elif c.startswith("pay_"):
         k = c[4:]; cur = data["payments"].get(k, "فارغ")
         await e.edit(f"💳 **{PAY_GW[k]}**\n`{cur}`", buttons=[[Button.inline("✏️ تعديل", b"setpay_" + k.encode()), Button.inline("🗑️ حذف", b"delpay_" + k.encode())], [Button.inline("🔙 رجوع", b"menu_payment")]])
     elif c.startswith("setpay_"): st_adm[ADMIN_ID] = f"wait_pay_{c[7:]}"; await e.edit(f"✍️ ابعت بيانات **{PAY_GW[c[7:]]}**:")
-    elif c.startswith("delpay_"): data["payments"].pop(c[7:], None); save_d(data); await e.edit(*pay_ui(data))
-    elif c == "toggle_transfer": data["transfer_active"] = not data["transfer_active"]; save_d(data); await e.edit(*main_ui(data))
+    elif c.startswith("delpay_"): data["payments"].pop(c[7:], None); save_d(data); await show_ui(e, pay_ui)
+    elif c == "toggle_transfer": data["transfer_active"] = not data["transfer_active"]; save_d(data); await show_ui(e, main_ui)
     elif c == "menu_replies": await e.edit(f"⚙️ الردود: {len(data['auto_replies'])}", buttons=[[Button.inline("➕ إضافة", b"add_reply"), Button.inline("🗑️ مسح", b"clear_replies")], [Button.inline("🔙 رجوع", b"main_menu")]])
     elif c == "add_reply": st_adm[ADMIN_ID] = "wait_trigger"; await e.edit("✍️ ابعت الكلمة:")
-    elif c == "clear_replies": data["auto_replies"] = {}; save_d(data); await e.edit(*main_ui(data))
+    elif c == "clear_replies": data["auto_replies"] = {}; save_d(data); await show_ui(e, main_ui)
     elif c == "menu_welcome": await e.edit(f"⚠️ الترحيب ({'✅' if data['welcome_active'] else '❌'}):\n`{data['welcome_msg']}`", buttons=[[Button.inline("تفعيل/تعطيل", b"toggle_welcome"), Button.inline("✏️ تعديل", b"edit_welcome")], [Button.inline("🔙 رجوع", b"main_menu")]])
-    elif c == "toggle_welcome": data["welcome_active"] = not data["welcome_active"]; save_d(data); await e.edit(*main_ui(data))
+    elif c == "toggle_welcome": data["welcome_active"] = not data["welcome_active"]; save_d(data); await show_ui(e, main_ui)
     elif c == "edit_welcome": st_adm[ADMIN_ID] = "wait_welcome"; await e.edit("✍️ ابعت نص الترحيب:")
     elif c == "currency_rates": await e.edit(f"💲 1$ = **{get_usdt(data)} جنيه مصري**", buttons=[[Button.inline("🔄 تحديث", b"currency_rates"), Button.inline("✏️ سعر يدوي", b"edit_usdt")], [Button.inline("🔙 رجوع", b"main_menu")]])
     elif c == "edit_usdt": st_adm[ADMIN_ID] = "wait_usdt"; await e.edit("✍️ ابعت السعر:")
     elif c == "menu_muted": await e.edit(f"🔇 المكتومين: {len(data['muted_users'])}", buttons=[[Button.inline("➕ كتم ID", b"add_mute"), Button.inline("🗑️ مسح", b"clear_mute")], [Button.inline("🔙 رجوع", b"main_menu")]])
     elif c == "add_mute": st_adm[ADMIN_ID] = "wait_mute"; await e.edit("✍️ ابعت الـ ID:")
-    elif c == "clear_mute": data["muted_users"] = []; save_d(data); await e.edit(*main_ui(data))
+    elif c == "clear_mute": data["muted_users"] = []; save_d(data); await show_ui(e, main_ui)
     elif c == "menu_banned": await e.edit(f"🤬 الممنوعات: {', '.join(data['banned_words'])}", buttons=[[Button.inline("➕ إضافة", b"add_ban"), Button.inline("🗑️ مسح", b"clear_ban")], [Button.inline("🔙 رجوع", b"main_menu")]])
     elif c == "add_ban": st_adm[ADMIN_ID] = "wait_ban"; await e.edit("✍️ ابعت الكلمة:")
-    elif c == "clear_ban": data["banned_words"] = []; save_d(data); await e.edit(*main_ui(data))
+    elif c == "clear_ban": data["banned_words"] = []; save_d(data); await show_ui(e, main_ui)
     elif c == "broadcast": st_adm[ADMIN_ID] = "wait_bc"; await e.edit("📢 ابعت نص الإذاعة:")
     elif c == "menu_social": await e.edit(f"💢 السوشيال:\n{data['social_links']}", buttons=[[Button.inline("✏️ تعديل", b"edit_social")], [Button.inline("🔙 رجوع", b"main_menu")]])
     elif c == "edit_social": st_adm[ADMIN_ID] = "wait_social"; await e.edit("✍️ ابعت الروابط:")
-    elif c == "toggle_bold": data["bold_mode"] = not data["bold_mode"]; save_d(data); await e.edit(*main_ui(data))
-    elif c == "toggle_antidel": data["anti_delete"] = not data["anti_delete"]; save_d(data); await e.edit(*main_ui(data))
-    elif c == "toggle_mention": data["mention_all"] = not data["mention_all"]; save_d(data); await e.edit(*main_ui(data))
+    elif c == "toggle_bold": data["bold_mode"] = not data["bold_mode"]; save_d(data); await show_ui(e, main_ui)
+    elif c == "toggle_antidel": data["anti_delete"] = not data["anti_delete"]; save_d(data); await show_ui(e, main_ui)
+    elif c == "toggle_mention": data["mention_all"] = not data["mention_all"]; save_d(data); await show_ui(e, main_ui)
     elif c == "menu_autopost": await e.edit(f"📣 النشر ({'✅' if data['auto_post_active'] else '❌'}) كل {data['auto_post_delay']} د", buttons=[[Button.inline("تفعيل/تعطيل", b"toggle_ap"), Button.inline("✏️ ضبط", b"set_ap")], [Button.inline("🔙 رجوع", b"main_menu")]])
-    elif c == "toggle_ap": data["auto_post_active"] = not data["auto_post_active"]; save_d(data); await e.edit(*main_ui(data))
+    elif c == "toggle_ap": data["auto_post_active"] = not data["auto_post_active"]; save_d(data); await show_ui(e, main_ui)
     elif c == "set_ap": st_adm[ADMIN_ID] = "wait_ap_msg"; await e.edit("✍️ ابعت نص الإعلان:")
     else: await e.answer("اكتب مسألة حسابية في أي شات للحساب التلقائي!", alert=True)
 
@@ -115,10 +118,10 @@ async def adm_h(e):
 
 @u_cli.on(events.NewMessage(incoming=True))
 async def u_in(e):
-    if not data["active"]: return
+    if not data["active"] or not e.is_private: return
     s = await e.get_sender()
-    if not s or s.bot or not e.is_private: return
-    cache[e.id] = {"name": s.first_name or "", "id": s.id, "text": e.raw_text or "[ميديا]"}
+    if not s or getattr(s, "bot", False): return
+    cache[e.id] = {"name": getattr(s, "first_name", "") or "", "id": s.id, "text": e.raw_text or "[ميديا]"}
     if len(cache) > 2000: cache.pop(next(iter(cache)))
     if s.id in data["muted_users"] or any(b in (e.raw_text or "") for b in data["banned_words"]): await e.delete(); return
     if s.id not in data["welcomed_users"]:
@@ -126,7 +129,7 @@ async def u_in(e):
         if data["welcome_active"]: await e.reply(data["welcome_msg"])
     txt = (e.raw_text or "").strip()
     if not txt: return
-    if data["payment_active"] and data["payments"] and any(w in txt for w in ["دفع", "طرق الدفع", "احول فين", "حسابك", "محفظة"]):
+            if data["payment_active"] and data["payments"] and any(w in txt for w in ["دفع", "طرق الدفع", "احول فين", "حسابك", "محفظة"]):
         await e.reply("💳 **طرق الدفع المتاحة:**\n\n" + "\n".join([f"🔹 **{PAY_GW[k]}:** `{v}`" for k, v in data["payments"].items() if v.strip()]))
         return
     dm = re.match(r"^(?:\$|usdt)?\s*(\d+(?:\.\d+)?)\s*(?:\$|دولار|usdt)?$", txt, re.I)
