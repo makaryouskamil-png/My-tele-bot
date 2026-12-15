@@ -1,4 +1,4 @@
-import asyncio, threading
+import asyncio, threading, json, urllib.request
 from datetime import datetime
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from telethon import TelegramClient, events, Button
@@ -17,6 +17,26 @@ u_cli = TelegramClient(StringSession(SESSION_STRING), API_ID, API_HASH)
 b_cli = TelegramClient("bot_session", API_ID, API_HASH)
 data = load_d()
 st_adm, cache, BOT_UN = {}, {}, ""
+
+def send_copy_buttons_bot(chat_id, ph, am):
+    url = "https://api.telegram" + f".org/bot{BOT_TOKEN}/sendMessage"
+    payload = {
+        "chat_id": chat_id,
+        "text": f"📲 <b>أكواد التحويل للرقم:</b> <code>{ph}</code>\n💰 <b>المبلغ:</b> <code>{am}</code> جنيه\n👇 اضغط على الزرار بالأسفل لنسخ الكود مباشرة:",
+        "parse_mode": "HTML",
+        "reply_markup": {
+            "inline_keyboard": [
+                [{"text": "فودافون 🔴", "copy_text": {"text": f"*9*7*{ph}*{am}#"}}],
+                [{"text": "اورنج 🟠", "copy_text": {"text": f"#7115*1*1*1*{ph}*{am}#"}}],
+                [{"text": "اتصالات 🟢", "copy_text": {"text": f"*777*1*{ph}*{am}#"}}]
+            ]
+        }
+    }
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
+    try:
+        urllib.request.urlopen(req, timeout=5)
+    except Exception:
+        pass
 
 async def upd_clk():
     if data["live_clock"]:
@@ -132,7 +152,7 @@ async def cb_h(e):
     elif c == "clear_ban": data["banned_words"] = []; save_d(data); await show_ui(e, main_ui)
     elif c == "broadcast": st_adm[ADMIN_ID] = "wait_bc"; await e.edit("📢 ابعت نص الإذاعة:")
     elif c == "menu_social": await e.edit(f"💢 السوشيال:\n{data['social_links']}", buttons=[[Button.inline("✏️ تعديل", b"edit_social")], [Button.inline("🔙 رجوع", b"main_menu")]])
-    elif c == "edit_social": st_adm[ADMIN_ID] = "wait_social"; await e.edit("✍️ ابعت الروابط:")
+        elif c == "edit_social": st_adm[ADMIN_ID] = "wait_social"; await e.edit("✍️ ابعت الروابط:")
     elif c == "toggle_bold": data["bold_mode"] = not data["bold_mode"]; save_d(data); await show_ui(e, main_ui)
     elif c == "toggle_antidel": data["anti_delete"] = not data["anti_delete"]; save_d(data); await show_ui(e, main_ui)
     elif c == "toggle_mention": data["mention_all"] = not data["mention_all"]; save_d(data); await show_ui(e, main_ui)
@@ -141,12 +161,15 @@ async def cb_h(e):
     elif c == "set_ap": st_adm[ADMIN_ID] = "wait_ap_msg"; await e.edit("✍️ ابعت نص الإعلان:")
     else: await e.answer("اكتب مسألة حسابية في أي شات للحساب التلقائي!", alert=True)
 
-@b_cli.on(events.NewMessage(from_users=ADMIN_ID))
-async def adm_h(e):
-    if e.text and e.text.startswith("/"): return
-@b_cli.on(events.NewMessage(from_users=ADMIN_ID))
-async def adm_h(e):
-    if e.text and e.text.startswith("/"): return
+@b_cli.on(events.NewMessage())
+async def bot_msg_h(e):
+    txt = (e.raw_text or "").strip()
+    if not txt or txt.startswith("/"): return
+    ls = [l.strip() for l in txt.splitlines() if l.strip()]
+    if len(ls) == 2 and ls[0].startswith("01") and len(ls[0]) == 11 and ls[0].isdigit() and ls[1].replace(".", "", 1).isdigit():
+        await asyncio.to_thread(send_copy_buttons_bot, e.chat_id, ls[0], ls[1])
+        return
+    if e.sender_id != ADMIN_ID: return
     st = st_adm.get(ADMIN_ID)
     if not st: return
     if st.startswith("wait_pay_"):
