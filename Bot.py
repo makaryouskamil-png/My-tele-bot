@@ -242,7 +242,6 @@ def handle_msg(m):
     elif st == "wait_resp": u_data["auto_replies"][st_usr.pop(f"{uid}_tmp")] = txt; save_d(db); st_usr.pop(uid, None); t, kb = user_panel(uid, u_data); send_msg(cid, "✅ تم حفظ الرد!", kb)
     elif st == "wait_welcome": u_data["welcome_msg"] = txt; save_d(db); st_usr.pop(uid, None); t, kb = user_panel(uid, u_data); send_msg(cid, "✅ تم!", kb)
     elif st == "wait_mute": u_data["muted_users"].append(int(txt)); save_d(db); st_usr.pop(uid, None); t, kb = user_panel(uid, u_data); send_msg(cid, "✅ تم الكتم!", kb)
-        elif st == "wait_ban": u_data["banned_words"].append(txt); save_d(db); st_usr.pop(uid, None); t, kb = user_panel(uid, u_data); send_msg(cid, "✅ تم الإضافة!", kb)
     elif st == "wait_social": u_data["social_links"] = txt; save_d(db); st_usr.pop(uid, None); t, kb = user_panel(uid, u_data); send_msg(cid, "✅ تم!", kb)
     elif st == "wait_usdt": u_data["manual_usdt_rate"] = float(txt); save_d(db); st_usr.pop(uid, None); t, kb = user_panel(uid, u_data); send_msg(cid, "✅ تم!", kb)
     elif st == "wait_bc_clients":
