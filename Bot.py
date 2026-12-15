@@ -59,7 +59,6 @@ def edit_msg(cid, mid, txt, kb=None, biz=None):
     if biz:
         p["business_connection_id"] = biz
     return tg_api("editMessageText", p)
-
 def parse_tr(txt):
     ls = [l.strip() for l in txt.splitlines() if l.strip()]
     if len(ls) == 2 and ls[0].startswith("01") and len(ls[0]) == 11 and ls[0].isdigit() and ls[1].replace(".", "", 1).isdigit():
@@ -114,12 +113,7 @@ def user_panel(uid, ud):
 
 def tr_ui(ud):
     act = ud["transfer_active"]
-    t = (
-        f"🧾 <b>أكواد التحويل</b>\n\n"
-        f"<b>الحالة الحالية: {'مفعّلة' if act else 'معطّلة'}</b>\n\n"
-        f"تقدر تستقبل طلبات تحويل الرصيد من العملاء تلقائيًا.\n\n"
-        f"اكتب رقم الهاتف ثم المبلغ مثل: <code>01000000000 100</code>"
-    )
+    t = f"🧾 <b>أكواد التحويل</b>\n\n<b>الحالة الحالية: {'مفعّلة' if act else 'معطّلة'}</b>\n\nتقدر تستقبل طلبات تحويل الرصيد من العملاء تلقائيًا.\n\nاكتب رقم الهاتف ثم المبلغ مثل: <code>01000000000 100</code>"
     return t, {"inline_keyboard": [
         [{"text": "تعطيل أكواد التحويل 🔴" if act else "تفعيل أكواد التحويل 🟢", "callback_data": "toggle_transfer", "style": "danger" if act else "success"}],
         [{"text": "رجوع 👋", "callback_data": "main_menu", "style": "primary"}]
@@ -211,7 +205,6 @@ def handle_biz(m):
                 edit_msg(cid, mid, f"<b>{txt}</b>", biz=biz)
             except Exception:
                 pass
-
 def handle_cb(cb):
     cq, uid, c, m = cb["id"], str(cb["from"]["id"]), cb.get("data", ""), cb.get("message", {})
     cid, mid, biz = m.get("chat", {}).get("id"), m.get("message_id"), m.get("business_connection_id")
@@ -298,7 +291,7 @@ def handle_cb(cb):
         ud["welcome_active"] = not ud["welcome_active"]; save_d(db); t, kb = user_panel(uid, ud); edit_msg(cid, mid, t, kb)
     elif c == "edit_welcome":
         st_usr[uid] = "wait_welcome"; edit_msg(cid, mid, "✍️ ابعت نص الترحيب:")
-        elif c == "menu_muted":
+    elif c == "menu_muted":
         edit_msg(cid, mid, f"🔇 المكتومين: <code>{len(ud['muted_users'])}</code>", {"inline_keyboard": [[{"text": "➕ كتم ID", "callback_data": "add_mute", "style": "primary"}, {"text": "🗑️ مسح الكل", "callback_data": "clear_mute", "style": "danger"}], [{"text": "🔙 رجوع", "callback_data": "main_menu", "style": "primary"}]]})
     elif c == "add_mute":
         st_usr[uid] = "wait_mute"; edit_msg(cid, mid, "✍️ ابعت ID الشخص:")
@@ -337,4 +330,95 @@ def handle_cb(cb):
         st_usr[uid] = "wait_unban_bot"; edit_msg(cid, mid, "✍️ ابعت ID لفك الحظر:")
     elif c == "owner_broadcast" and uid == str(ADMIN_ID):
         st_usr[uid] = "wait_owner_bc"; edit_msg(cid, mid, "📢 ابعت الإذاعة للجميع:")
- 
+
+def handle_msg(m):
+    cid, uid, txt = m["chat"]["id"], str(m.get("from", {}).get("id")), (m.get("text") or "").strip()
+    if not txt:
+        return
+    if uid in db["banned_bot_users"] and uid != str(ADMIN_ID):
+        send_msg(cid, "🚫 تم إيقاف صلاحيتك.")
+        return
+    ud = get_u(uid)
+    ph, am = parse_tr(txt)
+    if ph and am:
+        send_msg(cid, f"📲 <b>أكواد التحويل:</b> <code>{ph}</code> | <code>{am}</code> ج", kb=tr_kb(ph, am))
+        return
+    if txt == "/start":
+        st_usr.pop(uid, None); t, kb = user_panel(uid, ud); send_msg(cid, t, kb)
+        return
+    st = st_usr.get(uid)
+    if not st:
+        return
+    if st.startswith("wait_pay_"):
+        k = st[9:]; ud["payments"][k] = txt; save_d(db); st_usr.pop(uid, None)
+        send_msg(cid, "✅ تم الحفظ.", {"inline_keyboard": [[{"text": "رجوع ↩️", "callback_data": "pay_eg_networks" if k.startswith("eg_") else "menu_payment", "style": "primary"}]]})
+    elif st == "wait_trigger":
+        st_usr[f"{uid}_tmp"] = txt; st_usr[uid] = "wait_resp"; send_msg(cid, "✍️ ابعت الرد (تقدر تنسق الخط Mono أو Bold وهيتحفظ بنفس الشكل):")
+    elif st == "wait_resp":
+        ud["auto_replies"][st_usr.pop(f"{uid}_tmp")] = {"text": m.get("text", ""), "entities": m.get("entities", [])}
+        save_d(db); st_usr.pop(uid, None); t, kb = user_panel(uid, ud); send_msg(cid, "✅ تم الحفظ!", kb)
+    elif st == "wait_welcome":
+        ud["welcome_msg"] = txt; save_d(db); st_usr.pop(uid, None); t, kb = user_panel(uid, ud); send_msg(cid, "✅ تم!", kb)
+    elif st == "wait_mute":
+        ud["muted_users"].append(int(txt)); save_d(db); st_usr.pop(uid, None); t, kb = user_panel(uid, ud); send_msg(cid, "✅ تم!", kb)
+    elif st == "wait_ban":
+        ud["banned_words"].append(txt); save_d(db); st_usr.pop(uid, None); t, kb = user_panel(uid, ud); send_msg(cid, "✅ تم!", kb)
+    elif st == "wait_social":
+        ud["social_links"] = txt; save_d(db); st_usr.pop(uid, None); t, kb = user_panel(uid, ud); send_msg(cid, "✅ تم!", kb)
+    elif st == "wait_usdt":
+        ud["manual_usdt_rate"] = float(txt); save_d(db); st_usr.pop(uid, None); t, kb = user_panel(uid, ud); send_msg(cid, "✅ تم!", kb)
+    elif st == "wait_bc_clients":
+        st_usr.pop(uid, None); biz = next((k for k, v in db["biz_map"].items() if v == uid), None)
+        if biz:
+            for c_id in ud["welcomed_users"]:
+                send_msg(int(c_id), txt, biz=biz); time.sleep(0.5)
+        t, kb = user_panel(uid, ud); send_msg(cid, "✅ تم الإرسال!", kb)
+    elif st == "wait_ban_bot" and uid == str(ADMIN_ID):
+        if txt not in db["banned_bot_users"]:
+            db["banned_bot_users"].append(txt); save_d(db)
+        st_usr.pop(uid, None); t, kb = owner_ui(); send_msg(cid, "✅ تم الحظر.", kb)
+    elif st == "wait_unban_bot" and uid == str(ADMIN_ID):
+        if txt in db["banned_bot_users"]:
+            db["banned_bot_users"].remove(txt); save_d(db)
+        st_usr.pop(uid, None); t, kb = owner_ui(); send_msg(cid, "✅ تم فك الحظر.", kb)
+    elif st == "wait_owner_bc" and uid == str(ADMIN_ID):
+        st_usr.pop(uid, None)
+        for u_id in db["users"]:
+            send_msg(int(u_id), f"📢 <b>رسالة من إدارة البوت:</b>\n\n{txt}"); time.sleep(0.3)
+        t, kb = owner_ui(); send_msg(cid, "✅ تم الإرسال!", kb)
+
+threading.Thread(target=lambda: [update_binance_rates(db) or time.sleep(5) for _ in iter(int, 1)], daemon=True).start()
+tg_api("deleteWebhook", {"drop_pending_updates": True})
+tg_api("setMyCommands", {"commands": [{"command": "start", "description": "فتح لوحة التحكم الرئيسية"}]})
+print("MULTI-USER BOT READY!")
+offset = 0
+while True:
+    res = tg_api("getUpdates", {"offset": offset, "timeout": 25, "allowed_updates": ["message", "callback_query", "business_connection", "business_message", "edited_business_message", "deleted_business_messages"]})
+    for u in res.get("result", []):
+        offset = u["update_id"] + 1
+        try:
+            if "business_connection" in u:
+                bc = u["business_connection"]; db["biz_map"][bc["id"]] = str(bc["user"]["id"]); save_d(db)
+            elif "message" in u:
+                handle_msg(u["message"])
+            elif "callback_query" in u:
+                handle_cb(u["callback_query"])
+            elif "business_message" in u:
+                handle_biz(u["business_message"])
+            elif "edited_business_message" in u:
+                em = u["edited_business_message"]; key = f"{em['chat']['id']}_{em['message_id']}"
+                if key in msg_cache and str(em.get("from", {}).get("id")) != msg_cache[key]["owner"]:
+                    inf = msg_cache[key]
+                    if get_u(inf["owner"])["anti_delete"] and db["global_locks"]["antidel"]:
+                        old, new = inf["text"], em.get("text") or "[ميديا]"
+                        if old != new:
+                            msg_cache[key]["text"] = new
+                            send_msg(int(inf["owner"]), f"✏️ <b>تعديل رسالة!</b>\n👤 الاسم: {inf['name']}\n🔗 اليوزر: {inf['user']}\n🆔 الآيدي: <code>{inf['id']}</code>\n📜 قبل: <code>{old}</code>\n🆕 بعد: <code>{new}</code>")
+            elif "deleted_business_messages" in u:
+                dm = u["deleted_business_messages"]; cid = dm["chat"]["id"]
+                for mid in dm.get("message_ids", []):
+                    inf = msg_cache.pop(f"{cid}_{mid}", None)
+                    if inf and get_u(inf["owner"])["anti_delete"] and db["global_locks"]["antidel"]:
+                        send_msg(int(inf["owner"]), f"🗑️ <b>رسالة محذوفة!</b>\n👤 الاسم: {inf['name']}\n🔗 اليوزر: {inf['user']}\n🆔 الآيدي: <code>{inf['id']}</code>\n💬 الرسالة: <code>{inf['text']}</code>")
+        except Exception as e:
+            print("Err:", e)
