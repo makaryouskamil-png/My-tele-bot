@@ -8,7 +8,8 @@ from config import *
 from handlers import handle_private, handle_outgoing
 
 class H(BaseHTTPRequestHandler):
-    def do_GET(self): self.send_response(200); self.end_headers(); self.wfile.write(b"OK")
+    def do_GET(self):
+        self.send_response(200); self.end_headers(); self.wfile.write(b"OK")
 
 threading.Thread(target=lambda: HTTPServer(("0.0.0.0", 7860), H).serve_forever(), daemon=True).start()
 
@@ -27,7 +28,8 @@ async def show_ui(e, ui_fn, edit=True):
     await (e.edit(t, buttons=b) if edit else e.respond(t, buttons=b))
 
 @b_cli.on(events.NewMessage(pattern="/start", from_users=ADMIN_ID))
-async def start_h(e): st_adm.pop(ADMIN_ID, None); await show_ui(e, main_ui, edit=False)
+async def start_h(e):
+    st_adm.pop(ADMIN_ID, None); await show_ui(e, main_ui, edit=False)
 
 @b_cli.on(events.InlineQuery)
 async def inl_h(e):
@@ -44,7 +46,8 @@ async def cb_h(e):
         _, net, ph, am = c.split("_")
         codes = {"vf": ("فودافون 🔴", f"*9*7*{ph}*{am}#"), "or": ("اورنج 🟠", f"#7115*1*1*1*{ph}*{am}#"), "et": ("اتصالات 🟢", f"*777*1*{ph}*{am}#")}
         name, code = codes[net]
-        await e.edit(f"✅ <b>كود تحويل {name} (اضغط على الكود للنسخ):</b>\n\n<code>{code}</code>", parse_mode="html"); return
+        await e.edit(f"✅ <b>كود تحويل {name} (اضغط على الكود للنسخ):</b>\n\n<code>{code}</code>", parse_mode="html")
+        return
     if e.sender_id != ADMIN_ID: return
     if c == "main_menu": st_adm.pop(ADMIN_ID, None); await show_ui(e, main_ui)
     elif c == "toggle_bot": data["active"] = not data["active"]; save_d(data); await show_ui(e, main_ui)
@@ -126,7 +129,7 @@ async def adm_h(e):
         for u in data["welcomed_users"]:
             try: await u_cli.send_message(u, e.text); await asyncio.sleep(1)
             except Exception: pass
-@u_cli.on(events.NewMessage(incoming=True))
+ @u_cli.on(events.NewMessage(incoming=True))
 async def u_in(e):
     await handle_private(e, u_cli, b_cli, data, cache, BOT_UN)
 
@@ -150,6 +153,11 @@ async def edit_h(e):
         if old != new:
             cache[e.id]["text"] = new
             await b_cli.send_message(ADMIN_ID, f"✏️ **تعديل رسالة!**\n👤 {inf['name']}\n📜 قبل: `{old}`\n🆕 بعد: `{new}`")
+
+async def rates_loop():
+    while True:
+        await asyncio.to_thread(update_binance_rates, data)
+        await asyncio.sleep(3)
 
 async def bg():
     lp = 0
@@ -177,6 +185,6 @@ async def main():
     await u_cli.start()
     BOT_UN = (await b_cli.get_me()).username
     print("OK:", BOT_UN)
-    await asyncio.gather(b_cli.run_until_disconnected(), u_cli.run_until_disconnected(), bg())
+    await asyncio.gather(b_cli.run_until_disconnected(), u_cli.run_until_disconnected(), bg(), rates_loop())
 
 asyncio.run(main())
