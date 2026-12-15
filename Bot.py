@@ -21,8 +21,9 @@ def tg_api(method, payload):
 
 def get_panel(fn):
     t, btns = fn(data)
+    t_html = t.replce("**", "") 
     kb = {"inline_keyboard": [[{"text": b.text, "callback_data": b.data.decode() if isinstance(b.data, bytes) else b.data} for b in r] for r in btns]}
-    return t.replace("**", "*"), kb
+    return t_html, kb
 
 def send_msg(cid, txt, kb=None, biz=None, pm="HTML"):
     p = {"chat_id": cid, "text": txt, "parse_mode": pm}
@@ -123,7 +124,7 @@ def handle_msg(m):
         kb = {"inline_keyboard": [[{"text": "فودافون 🔴", "copy_text": {"text": f"*9*7*{ph}*{am}#"}}], [{"text": "اورنج 🟠", "copy_text": {"text": f"#7115*1*1*1*{ph}*{am}#"}}], [{"text": "اتصالات 🟢", "copy_text": {"text": f"*777*1*{ph}*{am}#"}}]]}
         send_msg(cid, f"📲 <b>أكواد التحويل:</b> <code>{ph}</code> | <code>{am}</code> ج", kb=kb); return
     if uid != ADMIN_ID: return
-    if txt == "/start": st_adm.pop(ADMIN_ID, None); t, kb = get_panel(main_ui); send_msg(cid, t, kb, pm="Markdown"); return
+    if txt == "/start": st_adm.pop(ADMIN_ID, None); t, kb = get_panel(main_ui); send_msg(cid, t, kb, pm="html"); return
     st = st_adm.get(ADMIN_ID)
     if not st: return
     if st.startswith("wait_pay_"):
