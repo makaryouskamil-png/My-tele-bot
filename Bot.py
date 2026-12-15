@@ -35,7 +35,9 @@ async def show_ui(e, ui_fn, edit=True):
     except Exception: pass
 
 @b_cli.on(events.NewMessage(pattern="/start", from_users=ADMIN_ID))
-async def start_h(e): st_adm.pop(ADMIN_ID, None); await show_ui(e, main_ui, edit=False)
+async def start_h(e):
+    st_adm.pop(ADMIN_ID, None)
+    await show_ui(e, main_ui, edit=False)
 
 @b_cli.on(events.InlineQuery)
 async def inl_h(e):
@@ -71,16 +73,14 @@ async def inl_h(e):
                 }
             }]
         }
-        req = urllib.request.Request(u, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
-        await asyncio.to_thread(urllib.request.urlopen, req, timeout=5)
-
+        try:
+            req = urllib.request.Request(u, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
+            await asyncio.to_thread(urllib.request.urlopen, req, timeout=5)
+        except Exception:
+            pass
 @b_cli.on(events.CallbackQuery)
 async def cb_h(e):
     c = e.data.decode()
-    if c.startswith("tr_"):
-        _, net, ph, am = c.split("_")
-        codes = {"vf": ("فودافون 🔴", f"*9*7*{ph}*{am}#"), "or": ("اورنج 🟠", f"#7115*1*1*1*{ph}*{am}#"), "et": ("اتصالات 🟢", f"*777*1*{ph}*{am}#")}
-        await e.edit(f"✅ <b>كود تحويل {codes[net][0]} (اضغط للنسخ):</b>\n\n<code>{codes[net][1]}</code>", parse_mode="html"); return
     if c.startswith("refusd_"):
         usd = float(c[7:])
         await e.answer("⏳ جاري التحديث...")
@@ -146,7 +146,6 @@ async def cb_h(e):
     elif c == "toggle_ap": data["auto_post_active"] = not data["auto_post_active"]; save_d(data); await show_ui(e, main_ui)
     elif c == "set_ap": st_adm[ADMIN_ID] = "wait_ap_msg"; await e.edit("✍️ ابعت نص الإعلان:")
     else: await e.answer("اكتب مسألة حسابية في أي شات للحساب التلقائي!", alert=True)
-
 @b_cli.on(events.NewMessage())
 async def bot_msg_h(e):
     txt = (e.raw_text or "").strip()
