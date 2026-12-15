@@ -33,9 +33,16 @@ async def handle_private(e, u_cli, b_cli, data, cache, bot_un):
     dm = re.match(r"^(?:\$|usdt)?\s*(\d+(?:\.\d+)?)\s*(?:\$|دولار|usdt)?$", txt, re.I)
     if dm and any(x in txt.lower() for x in ["$", "دولار", "usdt"]):
         usd = float(dm.group(1))
-        vf_total = round(usd * LIVE_RATES.get("vf", get_usdt(data)), 2)
-        ip_total = round(usd * LIVE_RATES.get("ip", get_usdt(data)), 2)
-        await e.reply(f"💵 **حساب {usd:g}$ بسعر Binance P2P اللحظي:**\n\n🔴 **فودافون كاش:** `{vf_total:g}` جنيه مصري\n🟣 **إنستا باي:** `{ip_total:g}` جنيه مصري")
+        await asyncio.to_thread(update_binance_rates, data)
+        vf_rate = LIVE_RATES.get("vf", get_usdt(data))
+        ip_rate = LIVE_RATES.get("ip", get_usdt(data))
+        vf_total = round(usd * vf_rate, 2)
+        ip_total = round(usd * ip_rate, 2)
+        await e.reply(
+            f"💵 **حساب {usd:g}$ بسعر المنصة اللحظي:**\n\n"
+            f"🔴 **فودافون كاش:** `{vf_total:g}` جنيه *(سعر الدولار: {vf_rate})*\n"
+            f"🟣 **إنستا باي:** `{ip_total:g}` جنيه *(سعر الدولار: {ip_rate})*"
+        )
         return
 
     if data["transfer_active"]:
@@ -48,7 +55,9 @@ async def handle_private(e, u_cli, b_cli, data, cache, bot_un):
                     await res[0].click(e.chat_id, reply_to=e.id)
                     return
             except Exception:
-                pass
+                msg = f"📲 <b>أكواد تحويل {am} ج للرقم {ph}:</b>\n\n🔴 <b>فودافون:</b>\n<code>*9*7*{ph}*{am}#</code>\n\n🟠 <b>اورنج:</b>\n<code>#7115*1*1*1*{ph}*{am}#</code>\n\n🟢 <b>اتصالات:</b>\n<code>*777*1*{ph}*{am}#</code>"
+                await e.reply(msg, parse_mode="html")
+                return
 
     if txt in data["auto_replies"]:
         await e.reply(data["auto_replies"][txt])
