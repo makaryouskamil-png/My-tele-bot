@@ -8,8 +8,7 @@ from config import *
 from handlers import handle_private, handle_outgoing
 
 class H(BaseHTTPRequestHandler):
-    def do_GET(self):
-        self.send_response(200); self.end_headers(); self.wfile.write(b"OK")
+    def do_GET(self): self.send_response(200); self.end_headers(); self.wfile.write(b"OK")
 
 threading.Thread(target=lambda: HTTPServer(("0.0.0.0", 7860), H).serve_forever(), daemon=True).start()
 
@@ -28,8 +27,7 @@ async def show_ui(e, ui_fn, edit=True):
     await (e.edit(t, buttons=b) if edit else e.respond(t, buttons=b))
 
 @b_cli.on(events.NewMessage(pattern="/start", from_users=ADMIN_ID))
-async def start_h(e):
-    st_adm.pop(ADMIN_ID, None); await show_ui(e, main_ui, edit=False)
+async def start_h(e): st_adm.pop(ADMIN_ID, None); await show_ui(e, main_ui, edit=False)
 
 @b_cli.on(events.InlineQuery)
 async def inl_h(e):
@@ -46,8 +44,7 @@ async def cb_h(e):
         _, net, ph, am = c.split("_")
         codes = {"vf": ("فودافون 🔴", f"*9*7*{ph}*{am}#"), "or": ("اورنج 🟠", f"#7115*1*1*1*{ph}*{am}#"), "et": ("اتصالات 🟢", f"*777*1*{ph}*{am}#")}
         name, code = codes[net]
-        await e.edit(f"✅ <b>كود تحويل {name} (اضغط على الكود للنسخ):</b>\n\n<code>{code}</code>", parse_mode="html")
-        return
+        await e.edit(f"✅ <b>كود تحويل {name} (اضغط على الكود للنسخ):</b>\n\n<code>{code}</code>", parse_mode="html"); return
     if e.sender_id != ADMIN_ID: return
     if c == "main_menu": st_adm.pop(ADMIN_ID, None); await show_ui(e, main_ui)
     elif c == "toggle_bot": data["active"] = not data["active"]; save_d(data); await show_ui(e, main_ui)
@@ -73,7 +70,7 @@ async def cb_h(e):
     elif c.startswith("setpay_"):
         k = c[7:]; st_adm[ADMIN_ID] = f"wait_pay_{k}"
         bk = b"pay_eg_networks" if k.startswith("eg_") else b"menu_payment"
-        await e.edit(f"💭 أرسل البيانات (الأيدي/الرقم/العنوان) لـ **{PAY_GW[k]}** الآن:", buttons=[[Button.inline("إلغاء ❌", bk)]])
+        await e.edit(f"💭 أرسل البيانات لـ **{PAY_GW[k]}** الآن:", buttons=[[Button.inline("إلغاء ❌", bk)]])
     elif c.startswith("delpay_"):
         k = c[7:]; data["payments"].pop(k, None); save_d(data)
         await show_ui(e, eg_ui if k.startswith("eg_") else pay_ui)
@@ -127,65 +124,5 @@ async def adm_h(e):
     elif st == "wait_bc":
         st_adm.pop(ADMIN_ID, None)
         for u in data["welcomed_users"]:
-    elif st == "wait_bc":
-        st_adm.pop(ADMIN_ID, None)
-        for u in data["welcomed_users"]:
             try: await u_cli.send_message(u, e.text); await asyncio.sleep(1)
             except Exception: pass
-        await e.respond("✅ تم الإرسال!", buttons=main_ui(data)[1])
-    elif st == "wait_social": data["social_links"] = e.text; save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
-    elif st == "wait_ap_msg": data["auto_post_msg"] = e.text; st_adm[ADMIN_ID] = "wait_ap_del"; await e.respond("⏱️ كل كام دقيقة؟")
-    elif st == "wait_ap_del": data["auto_post_delay"] = int(e.text.strip()); data["auto_post_active"] = True; save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
-
-@u_cli.on(events.NewMessage(incoming=True))
-async def u_in(e): await handle_private(e, u_cli, b_cli, data, cache, BOT_UN)
-
-@u_cli.on(events.NewMessage(outgoing=True))
-async def u_out(e): await handle_outgoing(e, u_cli, data)
-
-@u_cli.on(events.MessageDeleted())
-async def del_h(e):
-    if data["active"] and data["anti_delete"]:
-        for i in e.deleted_ids:
-            if i in cache:
-                inf = cache.pop(i)
-                await b_cli.send_message(ADMIN_ID, f"🗑️ **رسالة محذوفة!**\n👤 {inf['name']} (`{inf['id']}`)\n💬 `{inf['text']}`")
-
-@u_cli.on(events.MessageEdited(incoming=True))
-async def edit_h(e):
-    if data["active"] and data["anti_delete"] and e.is_private and e.id in cache:
-        inf = cache[e.id]
-        old, new = inf["text"], e.raw_text or "[ميديا]"
-        if old != new:
-            cache[e.id]["text"] = new
-            await b_cli.send_message(ADMIN_ID, f"✏️ **تعديل رسالة!**\n👤 {inf['name']}\n📜 قبل: `{old}`\n🆕 بعد: `{new}`")
-
-async def rates_loop():
-    while True:
-        await asyncio.to_thread(update_binance_rates, data)
-        await asyncio.sleep(1)
-
-async def bg():
-    lp = 0
-    while True:
-        await asyncio.sleep(60 - datetime.now(EG_TZ).second)
-        if not data["active"]: continue
-        if data["live_clock"]: await upd_clk()
-        if data["auto_post_active"] and data["auto_post_msg"]:
-            lp += 1
-            if lp >= data["auto_post_delay"]:
-                lp = 0
-                async for d in u_cli.iter_dialogs():
-                    if d.is_group:
-                        try: await u_cli.send_message(d.id, data["auto_post_msg"]); await asyncio.sleep(3)
-                        except Exception: pass
-
-async def main():
-    global BOT_UN
-    await b_cli.start(bot_token=BOT_TOKEN)
-    await u_cli.start()
-    BOT_UN = (await b_cli.get_me()).username
-    print("OK:", BOT_UN)
-    await asyncio.gather(b_cli.run_until_disconnected(), u_cli.run_until_disconnected(), bg(), rates_loop())
-
-asyncio.run(main())
