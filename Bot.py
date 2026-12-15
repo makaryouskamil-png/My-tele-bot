@@ -108,7 +108,6 @@ async def cb_h(e):
     elif c == "toggle_ap": data["auto_post_active"] = not data["auto_post_active"]; save_d(data); await show_ui(e, main_ui)
     elif c == "set_ap": st_adm[ADMIN_ID] = "wait_ap_msg"; await e.edit("✍️ ابعت نص الإعلان:")
     else: await e.answer("اكتب مسألة حسابية في أي شات للحساب التلقائي!", alert=True)
-
 @b_cli.on(events.NewMessage(from_users=ADMIN_ID))
 async def adm_h(e):
     if e.text and e.text.startswith("/"): return
@@ -129,7 +128,12 @@ async def adm_h(e):
         for u in data["welcomed_users"]:
             try: await u_cli.send_message(u, e.text); await asyncio.sleep(1)
             except Exception: pass
- @u_cli.on(events.NewMessage(incoming=True))
+        await e.respond("✅ تم الإرسال!", buttons=main_ui(data)[1])
+    elif st == "wait_social": data["social_links"] = e.text; save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
+    elif st == "wait_ap_msg": data["auto_post_msg"] = e.text; st_adm[ADMIN_ID] = "wait_ap_del"; await e.respond("⏱️ كل كام دقيقة؟")
+    elif st == "wait_ap_del": data["auto_post_delay"] = int(e.text.strip()); data["auto_post_active"] = True; save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
+
+@u_cli.on(events.NewMessage(incoming=True))
 async def u_in(e):
     await handle_private(e, u_cli, b_cli, data, cache, BOT_UN)
 
@@ -157,27 +161,22 @@ async def edit_h(e):
 async def rates_loop():
     while True:
         await asyncio.to_thread(update_binance_rates, data)
-        await asyncio.sleep(3)
+        await asyncio.sleep(5)
 
 async def bg():
     lp = 0
     while True:
         await asyncio.sleep(60 - datetime.now(EG_TZ).second)
-        if not data["active"]:
-            continue
-        if data["live_clock"]:
-            await upd_clk()
+        if not data["active"]: continue
+        if data["live_clock"]: await upd_clk()
         if data["auto_post_active"] and data["auto_post_msg"]:
             lp += 1
             if lp >= data["auto_post_delay"]:
                 lp = 0
                 async for d in u_cli.iter_dialogs():
                     if d.is_group:
-                        try:
-                            await u_cli.send_message(d.id, data["auto_post_msg"])
-                            await asyncio.sleep(3)
-                        except Exception:
-                            pass
+                        try: await u_cli.send_message(d.id, data["auto_post_msg"]); await asyncio.sleep(3)
+                        except Exception: pass
 
 async def main():
     global BOT_UN
