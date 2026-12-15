@@ -45,12 +45,34 @@ async def inl_h(e):
         await asyncio.to_thread(update_binance_rates, data)
         vf_r, ip_r = LIVE_RATES.get("vf", get_usdt(data)), LIVE_RATES.get("ip", get_usdt(data))
         msg = f"💵 **حساب {usd:g}$ بسعر المنصة اللحظي:**\n\n🔴 **فودافون كاش:** `{round(usd * vf_r, 2):g}` ج *(الدولار: {vf_r})*\n🟣 **إنستا باي:** `{round(usd * ip_r, 2):g}` ج *(الدولار: {ip_r})*\n🕒 **التحديث:** `{LIVE_RATES.get('updated', 'الآن')}`"
-        await e.answer([e.builder.article(title=f"حساب {usd:g}$", text=msg, buttons=[[Button.inline("🔄 تحديث السعر", f"refusd_{usd}".encode())]])], cache_time=0); return
+        await e.answer([e.builder.article(title=f"حساب {usd:g}$", text=msg, buttons=[[Button.inline("🔄 تحديث السعر", f"refusd_{usd}".encode())]])], cache_time=0)
+        return
     p = q.split()
     if len(p) == 2 and p[0].isdigit() and p[1].replace(".", "", 1).isdigit():
         ph, am = p[0], p[1]
-        btns = [[Button.inline("فودافون 🔴", f"tr_vf_{ph}_{am}".encode())], [Button.inline("اورنج 🟠", f"tr_or_{ph}_{am}".encode())], [Button.inline("اتصالات 🟢", f"tr_et_{ph}_{am}".encode())]]
-        await e.answer([e.builder.article(title=f"تحويل {am} ج إلى {ph}", text=f"📲 **تحويل `{am}` جنيه للرقم `{ph}`**\n👇 اختار الشبكة:", buttons=btns)], cache_time=0)
+        u = "https://api.telegram" + f".org/bot{BOT_TOKEN}/answerInlineQuery"
+        payload = {
+            "inline_query_id": str(e.id),
+            "cache_time": 0,
+            "results": [{
+                "type": "article",
+                "id": f"tr_{ph}_{am}",
+                "title": f"تحويل {am} ج إلى {ph}",
+                "input_message_content": {
+                    "message_text": f"📲 <b>أكواد التحويل للرقم:</b> <code>{ph}</code>\n💰 <b>المبلغ:</b> <code>{am}</code> جنيه\n👇 اضغط على الزرار بالأسفل لنسخ الكود تلقائياً:",
+                    "parse_mode": "HTML"
+                },
+                "reply_markup": {
+                    "inline_keyboard": [
+                        [{"text": "فودافون 🔴", "copy_text": {"text": f"*9*7*{ph}*{am}#"}}],
+                        [{"text": "اورنج 🟠", "copy_text": {"text": f"#7115*1*1*1*{ph}*{am}#"}}],
+                        [{"text": "اتصالات 🟢", "copy_text": {"text": f"*777*1*{ph}*{am}#"}}]
+                    ]
+                }
+            }]
+        }
+        req = urllib.request.Request(u, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
+        await asyncio.to_thread(urllib.request.urlopen, req, timeout=5)
 
 @b_cli.on(events.CallbackQuery)
 async def cb_h(e):
