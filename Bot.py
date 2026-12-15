@@ -4,7 +4,6 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 from telethon import TelegramClient, events, Button
 from telethon.sessions import StringSession
 from telethon.tl.functions.account import UpdateProfileRequest
-from telethon.tl.types import KeyboardButtonCopy
 from config import *
 from handlers import handle_private, handle_outgoing
 
@@ -38,16 +37,26 @@ async def inl_h(e):
     if len(p) == 2 and p[0].isdigit() and p[1].replace(".", "", 1).isdigit():
         ph, am = p[0], p[1]
         btns = [
-            [KeyboardButtonCopy(text="فودافون 🔴", copy_text=f"*9*7*{ph}*{am}#")],
-            [KeyboardButtonCopy(text="اورنج 🟠", copy_text=f"#7115*1*1*1*{ph}*{am}#")],
-            [KeyboardButtonCopy(text="اتصالات 🟢", copy_text=f"*777*1*{ph}*{am}#")]
+            [Button.inline("فودافون 🔴", f"tr_vf_{ph}_{am}".encode())],
+            [Button.inline("اورنج 🟠", f"tr_or_{ph}_{am}".encode())],
+            [Button.inline("اتصالات 🟢", f"tr_et_{ph}_{am}".encode())]
         ]
-        msg = f"📲 **تحويل `{am}` جنيه للرقم `{ph}`**\n👇 اضغط على الشبكة لنسخ الكود تلقائياً:"
+        msg = f"📲 **تحويل `{am}` جنيه للرقم `{ph}`**\n👇 اختار الشبكة بالأسفل:"
         await e.answer([e.builder.article(title=f"تحويل {am} ج إلى {ph}", text=msg, buttons=btns)], cache_time=0)
 
 @b_cli.on(events.CallbackQuery)
 async def cb_h(e):
     c = e.data.decode()
+    if c.startswith("tr_"):
+        _, net, ph, am = c.split("_")
+        codes = {
+            "vf": ("فودافون 🔴", f"*9*7*{ph}*{am}#"),
+            "or": ("اورنج 🟠", f"#7115*1*1*1*{ph}*{am}#"),
+            "et": ("اتصالات 🟢", f"*777*1*{ph}*{am}#")
+        }
+        name, code = codes[net]
+        await e.edit(f"✅ <b>كود تحويل {name} (اضغط على الكود للنسخ):</b>\n\n<code>{code}</code>", parse_mode="html")
+        return
     if e.sender_id != ADMIN_ID: return
     if c == "main_menu": st_adm.pop(ADMIN_ID, None); await show_ui(e, main_ui)
     elif c == "toggle_bot": data["active"] = not data["active"]; save_d(data); await show_ui(e, main_ui)
@@ -126,8 +135,3 @@ async def adm_h(e):
     elif st == "wait_ban": data["banned_words"].append(e.text.strip()); save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
     elif st == "wait_bc":
         st_adm.pop(ADMIN_ID, None)
-        for u in data["welcomed_users"]:
-            try: await u_cli.send_message(u, e.text); await asyncio.sleep(1)
-            except Exception: pass
-        await e.respond("✅ تم الإرسال!", buttons=main_ui(data)[1])
-    elif st == "wait_social": data["social_links"] = e.text; save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
