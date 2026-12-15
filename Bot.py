@@ -36,10 +36,8 @@ def tg_api(method, payload):
 
 def send_msg(cid, txt, kb=None, biz=None, entities=None):
     p = {"chat_id": cid, "text": txt}
-    if entities:
-        p["entities"] = entities
-    else:
-        p["parse_mode"] = "HTML"
+    if entities: p["entities"] = entities
+    else: p["parse_mode"] = "HTML"
     if kb: p["reply_markup"] = kb
     if biz: p["business_connection_id"] = biz
     return tg_api("sendMessage", p)
@@ -50,6 +48,25 @@ def edit_msg(cid, mid, txt, kb=None, biz=None):
     if biz: p["business_connection_id"] = biz
     return tg_api("editMessageText", p)
 
+def parse_transfer_text(txt):
+    ls = [l.strip() for l in txt.splitlines() if l.strip()]
+    if len(ls) == 2 and ls[0].startswith("01") and len(ls[0]) == 11 and ls[0].isdigit() and ls[1].replace(".", "", 1).isdigit():
+        return ls[0], ls[1]
+    parts = txt.split()
+    if len(parts) == 2:
+        if parts[0].startswith("01") and len(parts[0]) == 11 and parts[0].isdigit() and parts[1].replace(".", "", 1).isdigit():
+            return parts[0], parts[1]
+        if parts[1].startswith("01") and len(parts[1]) == 11 and parts[1].isdigit() and parts[0].replace(".", "", 1).isdigit():
+            return parts[1], parts[0]
+    return None, None
+
+def transfer_copy_kb(ph, am):
+    return {"inline_keyboard": [
+        [{"text": "Vodafone Code", "copy_text": {"text": f"*9*7*{ph}*{am}#"}, "style": "danger"}],
+        [{"text": "Orange Code", "copy_text": {"text": f"#7115*1*1*1*{ph}*{am}#"}, "style": "primary"}],
+        [{"text": "Etisalat Code", "copy_text": {"text": f"*777*1*{ph}*{am}#"}, "style": "success"}]
+    ]}
+
 def usd_reply_data(owner_id, usd, u_data):
     vf, ip = LIVE_RATES.get("vf", get_usdt(u_data)), LIVE_RATES.get("ip", get_usdt(u_data))
     msg = (
@@ -59,8 +76,8 @@ def usd_reply_data(owner_id, usd, u_data):
         f"🕒 <code>{LIVE_RATES.get('updated', '')}</code>"
     )
     kb = {"inline_keyboard": [
-        [{"text": "🔄 تحديث السعر", "callback_data": f"refusd_{owner_id}_{usd}"}],
-        [{"text": "سعر الكاش مباشر 🔴", "url": VF_URL}, {"text": "سعر الانستا مباشر 🟣", "url": IP_URL}]
+        [{"text": "🔄 تحديث السعر", "callback_data": f"refusd_{owner_id}_{usd}", "style": "primary"}],
+        [{"text": "سعر الكاش مباشر 🔴", "url": VF_URL, "style": "danger"}, {"text": "سعر الانستا مباشر 🟣", "url": IP_URL, "style": "primary"}]
     ]}
     return msg, kb
 
@@ -68,36 +85,44 @@ def user_panel(uid, u_data):
     s = "مفعّل ✅" if u_data["active"] else "معطّل ❌"
     t = f"🎛️ <b>لوحة التحكم الكاملة</b>\n💎 الحالة: {s}\n\n💡 <i>اربط البوت من: الإعدادات ⬅️ Telegram Business ⬅️ Chatbots</i>"
     rows = [
-        [{"text": "التفعيل والتعطيل 👑", "callback_data": "toggle_bot"}],
-        [{"text": "الردود التلقائية ⚙️", "callback_data": "menu_replies"}, {"text": "رسالة الترحيب ⚠️", "callback_data": "menu_welcome"}],
-        [{"text": "المكتومين 🔇", "callback_data": "menu_muted"}, {"text": "الكلمات الممنوعة 🤬", "callback_data": "menu_banned"}],
-        [{"text": "الإذاعة لعملائك 📢", "callback_data": "broadcast_clients"}, {"text": "السوشيال ميديا 💢", "callback_data": "menu_social"}],
-        [{"text": "أسعار العملات 💲", "callback_data": "currency_rates"}, {"text": "طرق الدفع 💳", "callback_data": "menu_payment"}],
-        [{"text": "الآلة الحاسبة ◀️", "callback_data": "info_calc"}, {"text": f"أكواد التحويل ({'✅' if u_data['transfer_active'] else '❌'})", "callback_data": "toggle_transfer"}],
-        [{"text": f"الخط العريض ({'✅' if u_data.get('bold_mode') else '❌'})", "callback_data": "toggle_bold"}, {"text": f"رصد الحذف والتعديل ({'✅' if u_data['anti_delete'] else '❌'})", "callback_data": "toggle_antidel"}]
+        [{"text": "تعطيل البوت 🔴" if u_data["active"] else "تفعيل البوت 🟢", "callback_data": "toggle_bot", "style": "danger" if u_data["active"] else "success"}],
+        [{"text": "الردود التلقائية ⚙️", "callback_data": "menu_replies", "style": "primary"}, {"text": "رسالة الترحيب 👋", "callback_data": "menu_welcome", "style": "primary"}],
+        [{"text": "المكتومين 🔇", "callback_data": "menu_muted", "style": "primary"}, {"text": "الكلمات الممنوعة 🤬", "callback_data": "menu_banned", "style": "primary"}],
+        [{"text": "الإذاعة لعملائك 📢", "callback_data": "broadcast_clients", "style": "primary"}, {"text": "السوشيال ميديا 🌐", "callback_data": "menu_social", "style": "primary"}],
+        [{"text": "أسعار العملات 💲", "callback_data": "currency_rates", "style": "primary"}, {"text": "طرق الدفع 💳", "callback_data": "menu_payment", "style": "primary"}],
+        [{"text": "الآلة الحاسبة 🧮", "callback_data": "info_calc", "style": "primary"}, {"text": "أكواد التحويل 🧾", "callback_data": "menu_transfer", "style": "primary"}],
+        [{"text": f"الخط العريض ({'✅' if u_data.get('bold_mode') else '❌'})", "callback_data": "toggle_bold", "style": "success" if u_data.get("bold_mode") else "danger"}, {"text": f"رصد الحذف والتعديل ({'✅' if u_data['anti_delete'] else '❌'})", "callback_data": "toggle_antidel", "style": "success" if u_data["anti_delete"] else "danger"}]
     ]
     if str(uid) == str(ADMIN_ID):
-        rows.append([{"text": "👑 لوحة تحكم المالك (إدارة البوت والمشتركين)", "callback_data": "owner_panel"}])
+        rows.append([{"text": "👑 لوحة تحكم المالك (إدارة البوت والمشتركين)", "callback_data": "owner_panel", "style": "primary"}])
     return t, {"inline_keyboard": rows}
+
+def transfer_menu_ui(u_data):
+    act = u_data["transfer_active"]
+    t = f"🧾 <b>أكواد التحويل</b>\n\n<b>الحالة الحالية: {'مفعّلة' if act else 'معطّلة'}</b>\n\nتقدر تستقبل طلبات تحويل الرصيد من العملاء تلقائيًا.\n\nاكتب رقم الهاتف ثم المبلغ مثل: <code>01000000000 100</code>"
+    kb = {"inline_keyboard": [
+        [{"text": "تعطيل أكواد التحويل 🔴" if act else "تفعيل أكواد التحويل 🟢", "callback_data": "toggle_transfer", "style": "danger" if act else "success"}],
+        [{"text": "رجوع 👋", "callback_data": "main_menu", "style": "primary"}]
+    ]}
+    return t, kb
 
 def owner_panel_ui():
     gl = db["global_locks"]
     t = f"👑 <b>لوحة تحكم المالك</b>\n👥 إجمالي المستخدمين: <code>{len(db['users'])}</code>\n🚫 المحظورين من البوت: <code>{len(db['banned_bot_users'])}</code>"
     kb = {"inline_keyboard": [
-        [{"text": f"طرق الدفع للجميع ({'✅' if gl['payment'] else '❌'})", "callback_data": "gl_payment"}, {"text": f"أكواد التحويل للجميع ({'✅' if gl['transfer'] else '❌'})", "callback_data": "gl_transfer"}],
-        [{"text": f"أسعار العملات للجميع ({'✅' if gl['rates'] else '❌'})", "callback_data": "gl_rates"}, {"text": f"رصد الحذف للجميع ({'✅' if gl['antidel'] else '❌'})", "callback_data": "gl_antidel"}],
-        [{"text": "🚫 حظر مستخدم ID", "callback_data": "ban_bot_user"}, {"text": "✅ فك حظر ID", "callback_data": "unban_bot_user"}],
-        [{"text": "📢 إذاعة لكل مستخدمين البوت", "callback_data": "owner_broadcast"}],
-        [{"text": "🔙 رجوع للوحة الرئيسية", "callback_data": "main_menu"}]
+        [{"text": f"طرق الدفع للجميع ({'✅' if gl['payment'] else '❌'})", "callback_data": "gl_payment", "style": "success" if gl["payment"] else "danger"}, {"text": f"أكواد التحويل للجميع ({'✅' if gl['transfer'] else '❌'})", "callback_data": "gl_transfer", "style": "success" if gl["transfer"] else "danger"}],
+        [{"text": f"أسعار العملات للجميع ({'✅' if gl['rates'] else '❌'})", "callback_data": "gl_rates", "style": "success" if gl["rates"] else "danger"}, {"text": f"رصد الحذف للجميع ({'✅' if gl['antidel'] else '❌'})", "callback_data": "gl_antidel", "style": "success" if gl["antidel"] else "danger"}],
+        [{"text": "🚫 حظر مستخدم ID", "callback_data": "ban_bot_user", "style": "danger"}, {"text": "✅ فك حظر ID", "callback_data": "unban_bot_user", "style": "success"}],
+        [{"text": "📢 إذاعة لكل مستخدمين البوت", "callback_data": "owner_broadcast", "style": "primary"}],
+        [{"text": "🔙 رجوع للوحة الرئيسية", "callback_data": "main_menu", "style": "primary"}]
     ]}
     return t, kb
+
 def get_owner_by_biz(biz_id):
     if biz_id in db["biz_map"]: return db["biz_map"][biz_id]
     res = tg_api("getBusinessConnection", {"business_connection_id": biz_id})
     owner = res.get("result", {}).get("user", {}).get("id")
-    if owner:
-        db["biz_map"][biz_id] = str(owner); save_d(db)
-        return str(owner)
+    if owner: db["biz_map"][biz_id] = str(owner); save_d(db); return str(owner)
     return None
 
 def handle_biz(m):
@@ -107,8 +132,7 @@ def handle_biz(m):
     u_data = get_u(owner_id)
     if not u_data["active"]: return
 
-    cid, mid = m["chat"]["id"], m["message_id"]
-    sender = m.get("from", {})
+    cid, mid, sender = m["chat"]["id"], m["message_id"], m.get("from", {})
     uid = str(sender.get("id"))
     uname = f"@{sender['username']}" if sender.get("username") else "لا يوجد يوزر"
     fname = sender.get("first_name", "مستخدم")
@@ -126,12 +150,9 @@ def handle_biz(m):
     if not txt: return
     gl = db["global_locks"]
 
-    # يظهر فقط عند كتابة "طرق الدفع"
     if gl["payment"] and u_data["payment_active"] and u_data["payments"] and txt == "طرق الدفع":
-        btns = [[{"text": PAY_GW.get(k, k), "callback_data": f"showpay_{owner_id}_{k}"}] for k, v in u_data["payments"].items() if v.strip()]
-        if btns:
-            send_msg(cid, "<b>طرق الدفع المتاحة</b>\n\nاختر الطريقة المطلوبة:", kb={"inline_keyboard": btns}, biz=biz)
-            return
+        btns = [[{"text": PAY_GW.get(k, k), "callback_data": f"showpay_{owner_id}_{k}", "style": "primary"}] for k, v in u_data["payments"].items() if v.strip()]
+        if btns: send_msg(cid, "<b>طرق الدفع المتاحة</b>\n\nاختر الطريقة المطلوبة:", kb={"inline_keyboard": btns}, biz=biz); return
 
     if txt in ["سوشيال", "السوشيال", "روابط السوشيال"]:
         send_msg(cid, f"💢 <b>روابط التواصل:</b>\n\n{u_data.get('social_links', '')}", biz=biz); return
@@ -142,24 +163,18 @@ def handle_biz(m):
             usd = float(ct.replace("$", "").strip())
             update_binance_rates(u_data)
             msg, kb = usd_reply_data(owner_id, usd, u_data)
-            send_msg(cid, msg, kb=kb, biz=biz)
-            return
+            send_msg(cid, msg, kb=kb, biz=biz); return
         except Exception: pass
 
     if gl["transfer"] and u_data["transfer_active"]:
-        ls = [l.strip() for l in txt.splitlines() if l.strip()]
-        if len(ls) == 2 and ls[0].startswith("01") and len(ls[0]) == 11 and ls[0].isdigit() and ls[1].replace(".", "", 1).isdigit():
-            ph, am = ls[0], ls[1]
-            kb = {"inline_keyboard": [[{"text": "فودافون 🔴", "copy_text": {"text": f"*9*7*{ph}*{am}#"}}], [{"text": "اورنج 🟠", "copy_text": {"text": f"#7115*1*1*1*{ph}*{am}#"}}], [{"text": "اتصالات 🟢", "copy_text": {"text": f"*777*1*{ph}*{am}#"}}]]}
-            send_msg(cid, f"📲 <b>أكواد التحويل للرقم:</b> <code>{ph}</code>\n💰 <b>المبلغ:</b> <code>{am}</code> ج\n👇 اضغط لنسخ الكود تلقائياً:", kb=kb, biz=biz); return
+        ph, am = parse_transfer_text(txt)
+                if ph and am:
+            send_msg(cid, f"📲 <b>أكواد التحويل للرقم:</b> <code>{ph}</code>\n💰 <b>المبلغ:</b> <code>{am}</code> ج\n👇 اضغط لنسخ الكود تلقائياً:", kb=transfer_copy_kb(ph, am), biz=biz); return
 
-    # الردود التلقائية بنفس تنسيق الخط (Mono / Bold / Italic)
     if txt in u_data["auto_replies"]:
         rep = u_data["auto_replies"][txt]
-        if isinstance(rep, dict):
-            send_msg(cid, rep["text"], biz=biz, entities=rep.get("entities"))
-        else:
-            send_msg(cid, rep, biz=biz)
+        if isinstance(rep, dict): send_msg(cid, rep["text"], biz=biz, entities=rep.get("entities"))
+        else: send_msg(cid, rep, biz=biz)
         return
 
     if uid == owner_id:
@@ -169,23 +184,24 @@ def handle_biz(m):
         if u_data.get("bold_mode"):
             try: edit_msg(cid, mid, f"<b>{txt}</b>", biz=biz)
             except Exception: pass
+
+def p_btn(u_data, k):
+    has_val = bool(u_data["payments"].get(k, "").strip())
+    return {"text": PAY_GW.get(k, k), "callback_data": f"pay_{k}", "style": "primary" if has_val else "danger"}
+
 def handle_cb(cb):
     cid_q, uid, c = cb["id"], str(cb["from"]["id"]), cb.get("data", "")
     m = cb.get("message", {})
     cid, mid, biz = m.get("chat", {}).get("id"), m.get("message_id"), m.get("business_connection_id")
 
     if c.startswith("showpay_"):
-        _, owner_id, k = c.split("_", 2)
-        u_data = get_u(owner_id)
+        _, owner_id, k = c.split("_", 2); u_data = get_u(owner_id)
         val = u_data["payments"].get(k, "").strip()
-        if not val:
-            tg_api("answerCallbackQuery", {"callback_query_id": cid_q, "text": "هذه الوسيلة غير متوفرة حالياً.", "show_alert": True}); return
+        if not val: tg_api("answerCallbackQuery", {"callback_query_id": cid_q, "text": "هذه الوسيلة غير متوفرة حالياً.", "show_alert": True}); return
         tg_api("answerCallbackQuery", {"callback_query_id": cid_q})
-        gw_name = PAY_GW.get(k, k)
         label = "رقم الهاتف" if k.startswith("eg_") or k in ["asiacell", "zain_cash"] else "ID"
-        msg = f"<b>{gw_name}</b>\n{label}: <code>{val}</code> ✨\n━━━━━━━━━━━━━━━━━━\nأرسل لقطة شاشة للدفع من فضلك 👤"
-        kb = {"inline_keyboard": [[{"text": "Click to copy", "copy_text": {"text": val}}]]}
-        edit_msg(cid, mid, msg, kb=kb, biz=biz); return
+        msg = f"<b>{PAY_GW.get(k, k)}</b>\n{label}: <code>{val}</code> ✨\n━━━━━━━━━━━━━━━━━━\nأرسل لقطة شاشة للدفع من فضلك 👤"
+        edit_msg(cid, mid, msg, kb={"inline_keyboard": [[{"text": "Click to copy", "copy_text": {"text": val}, "style": "primary"}]]}, biz=biz); return
 
     if c.startswith("refusd_"):
         _, owner_id, usd_s = c.split("_"); usd = float(usd_s); u_data = get_u(owner_id)
@@ -203,76 +219,71 @@ def handle_cb(cb):
 
     if c == "main_menu": st_usr.pop(uid, None); t, kb = user_panel(uid, u_data); edit_msg(cid, mid, t, kb)
     elif c == "toggle_bot": u_data["active"] = not u_data["active"]; save_d(db); t, kb = user_panel(uid, u_data); edit_msg(cid, mid, t, kb)
-    elif c == "toggle_transfer": u_data["transfer_active"] = not u_data["transfer_active"]; save_d(db); t, kb = user_panel(uid, u_data); edit_msg(cid, mid, t, kb)
+    elif c == "menu_transfer": t, kb = transfer_menu_ui(u_data); edit_msg(cid, mid, t, kb)
+    elif c == "toggle_transfer": u_data["transfer_active"] = not u_data["transfer_active"]; save_d(db); t, kb = transfer_menu_ui(u_data); edit_msg(cid, mid, t, kb)
     elif c == "toggle_antidel": u_data["anti_delete"] = not u_data["anti_delete"]; save_d(db); t, kb = user_panel(uid, u_data); edit_msg(cid, mid, t, kb)
     elif c == "toggle_bold": u_data["bold_mode"] = not u_data.get("bold_mode", False); save_d(db); t, kb = user_panel(uid, u_data); edit_msg(cid, mid, t, kb)
     elif c == "menu_payment":
         st_usr.pop(uid, None)
-        tl = "تعطيل الدفع 👑" if u_data["payment_active"] else "تفعيل الدفع 👑"
+        tl = "تعطيل الدفع 🔴" if u_data["payment_active"] else "تفعيل الدفع 🟢"
+        has_eg = any(u_data["payments"].get(x, "").strip() for x in ["eg_orange", "eg_vodafone", "eg_etisalat", "eg_wepay", "eg_instapay"])
         kb = {"inline_keyboard": [
-            [{"text": tl, "callback_data": "toggle_payment_sec"}],
-            [{"text": "Binance 💠", "callback_data": "pay_binance"}, {"text": "باي بيت 👑", "callback_data": "pay_bybit"}],
-            [{"text": "ماستر عراقي 👍", "callback_data": "pay_master_iq"}, {"text": "شام كاش ⬇️", "callback_data": "pay_sham_cash"}],
-            [{"text": "آسياسيل ❌", "callback_data": "pay_asiacell"}, {"text": "زين كاش ◀️", "callback_data": "pay_zain_cash"}],
-            [{"text": "تون كيبر ⚡️", "callback_data": "pay_tonkeeper"}, {"text": "شبكات مصرية 👋", "callback_data": "pay_eg_networks"}],
-            [{"text": "USDT ⬅️", "callback_data": "pay_usdt"}, {"text": "GRAM 🤝", "callback_data": "pay_gram_ton"}],
-            [{"text": "رجوع 👋", "callback_data": "main_menu"}]
+            [{"text": tl, "callback_data": "toggle_payment_sec", "style": "danger" if u_data["payment_active"] else "success"}],
+            [p_btn(u_data, "binance"), p_btn(u_data, "bybit")],
+            [p_btn(u_data, "master_iq"), p_btn(u_data, "sham_cash")],
+            [p_btn(u_data, "asiacell"), p_btn(u_data, "zain_cash")],
+            [p_btn(u_data, "tonkeeper"), {"text": "شبكات مصرية 👋", "callback_data": "pay_eg_networks", "style": "primary" if has_eg else "danger"}],
+            [p_btn(u_data, "usdt"), p_btn(u_data, "gram_ton")],
+            [{"text": "رجوع 👋", "callback_data": "main_menu", "style": "primary"}]
         ]}
-        edit_msg(cid, mid, "💳 <b>طرق الدفع</b>\nاختار الوسيلة لإدارتها:", kb)
+        edit_msg(cid, mid, "💳 <b>طرق الدفع</b>\n🔵 الأزرق = مضاف | 🔴 الأحمر = فارغ", kb)
     elif c == "toggle_payment_sec": u_data["payment_active"] = not u_data["payment_active"]; save_d(db); t, kb = user_panel(uid, u_data); edit_msg(cid, mid, t, kb)
     elif c == "pay_eg_networks":
         kb = {"inline_keyboard": [
-            [{"text": "اورنج كاش 🟠", "callback_data": "pay_eg_orange"}, {"text": "فودافون كاش 🔴", "callback_data": "pay_eg_vodafone"}],
-            [{"text": "اتصالات كاش 🟢", "callback_data": "pay_eg_etisalat"}, {"text": "وي باي 🟣", "callback_data": "pay_eg_wepay"}],
-            [{"text": "إنستا باي ⚡", "callback_data": "pay_eg_instapay"}],
-            [{"text": "رجوع ↩️", "callback_data": "menu_payment"}]
+            [p_btn(u_data, "eg_orange"), p_btn(u_data, "eg_vodafone")],
+            [p_btn(u_data, "eg_etisalat"), p_btn(u_data, "eg_wepay")],
+            [p_btn(u_data, "eg_instapay")],
+            [{"text": "رجوع ↩️", "callback_data": "menu_payment", "style": "primary"}]
         ]}
-        edit_msg(cid, mid, "🇪🇬 <b>الشبكات المصرية</b>\nاختار المحفظة لإدارتها:", kb)
+        edit_msg(cid, mid, "🇪🇬 <b>الشبكات المصرية</b>\n🔵 الأزرق = مضاف | 🔴 الأحمر = فارغ", kb)
     elif c.startswith("pay_"):
         k = c[4:]; cur = u_data["payments"].get(k, "فارغ"); bk = "pay_eg_networks" if k.startswith("eg_") else "menu_payment"
-        edit_msg(cid, mid, f"💳 <b>{PAY_GW[k]}</b>\n<code>{cur}</code>", {"inline_keyboard": [[{"text": "✏️ تعديل", "callback_data": f"setpay_{k}"}, {"text": "🗑️ حذف", "callback_data": f"delpay_{k}"}], [{"text": "رجوع ↩️", "callback_data": bk}]]})
+        edit_msg(cid, mid, f"💳 <b>{PAY_GW[k]}</b>\n<code>{cur}</code>", {"inline_keyboard": [[{"text": "✏️ تعديل", "callback_data": f"setpay_{k}", "style": "primary"}, {"text": "🗑️ حذف", "callback_data": f"delpay_{k}", "style": "danger"}], [{"text": "رجوع ↩️", "callback_data": bk, "style": "primary"}]]})
     elif c.startswith("setpay_"):
         k = c[7:]; st_usr[uid] = f"wait_pay_{k}"; bk = "pay_eg_networks" if k.startswith("eg_") else "menu_payment"
-        edit_msg(cid, mid, f"💭 أرسل الكود/الرقم لـ <b>{PAY_GW[k]}</b>:", {"inline_keyboard": [[{"text": "إلغاء ❌", "callback_data": bk}]]})
+        edit_msg(cid, mid, f"💭 أرسل الكود/الرقم لـ <b>{PAY_GW[k]}</b>:", {"inline_keyboard": [[{"text": "إلغاء ❌", "callback_data": bk, "style": "danger"}]]})
     elif c.startswith("delpay_"): k = c[7:]; u_data["payments"].pop(k, None); save_d(db); t, kb = user_panel(uid, u_data); edit_msg(cid, mid, t, kb)
     elif c == "menu_replies":
         reps = u_data.get("auto_replies", {})
         rt = "\n\n".join([f"🔹 <b>الكلمة:</b> <code>{k}</code>\n💬 <b>الرد:</b> {v['text'] if isinstance(v, dict) else v}" for k, v in reps.items()]) if reps else "لا توجد ردود."
-        edit_msg(cid, mid, f"⚙️ <b>ردودك التلقائية ({len(reps)}):</b>\n\n{rt}", {"inline_keyboard": [[{"text": "➕ إضافة رد", "callback_data": "add_reply"}, {"text": "🗑️ مسح الكل", "callback_data": "clear_replies"}], [{"text": "🔙 رجوع", "callback_data": "main_menu"}]]})
+        edit_msg(cid, mid, f"⚙️ <b>ردودك التلقائية ({len(reps)}):</b>\n\n{rt}", {"inline_keyboard": [[{"text": "➕ إضافة رد", "callback_data": "add_reply", "style": "primary"}, {"text": "🗑️ مسح الكل", "callback_data": "clear_replies", "style": "danger"}], [{"text": "🔙 رجوع", "callback_data": "main_menu", "style": "primary"}]]})
     elif c == "add_reply": st_usr[uid] = "wait_trigger"; edit_msg(cid, mid, "✍️ ابعت الكلمة المفتاحية:")
     elif c == "clear_replies": u_data["auto_replies"] = {}; save_d(db); t, kb = user_panel(uid, u_data); edit_msg(cid, mid, t, kb)
     elif c == "menu_welcome":
-        edit_msg(cid, mid, f"⚠️ الترحيب ({'✅' if u_data['welcome_active'] else '❌'}):\n<code>{u_data['welcome_msg']}</code>", {"inline_keyboard": [[{"text": "تفعيل/تعطيل", "callback_data": "toggle_welcome"}, {"text": "✏️ تعديل", "callback_data": "edit_welcome"}], [{"text": "🔙 رجوع", "callback_data": "main_menu"}]]})
+        edit_msg(cid, mid, f"⚠️ الترحيب ({'✅' if u_data['welcome_active'] else '❌'}):\n<code>{u_data['welcome_msg']}</code>", {"inline_keyboard": [[{"text": "تعطيل 🔴" if u_data["welcome_active"] else "تفعيل 🟢", "callback_data": "toggle_welcome", "style": "danger" if u_data["welcome_active"] else "success"}, {"text": "✏️ تعديل", "callback_data": "edit_welcome", "style": "primary"}], [{"text": "🔙 رجوع", "callback_data": "main_menu", "style": "primary"}]]})
     elif c == "toggle_welcome": u_data["welcome_active"] = not u_data["welcome_active"]; save_d(db); t, kb = user_panel(uid, u_data); edit_msg(cid, mid, t, kb)
     elif c == "edit_welcome": st_usr[uid] = "wait_welcome"; edit_msg(cid, mid, "✍️ ابعت نص الترحيب:")
     elif c == "menu_muted":
-        edit_msg(cid, mid, f"🔇 المكتومين: <code>{len(u_data['muted_users'])}</code>", {"inline_keyboard": [[{"text": "➕ كتم ID", "callback_data": "add_mute"}, {"text": "🗑️ مسح الكل", "callback_data": "clear_mute"}], [{"text": "🔙 رجوع", "callback_data": "main_menu"}]]})
+        edit_msg(cid, mid, f"🔇 المكتومين: <code>{len(u_data['muted_users'])}</code>", {"inline_keyboard": [[{"text": "➕ كتم ID", "callback_data": "add_mute", "style": "primary"}, {"text": "🗑️ مسح الكل", "callback_data": "clear_mute", "style": "danger"}], [{"text": "🔙 رجوع", "callback_data": "main_menu", "style": "primary"}]]})
     elif c == "add_mute": st_usr[uid] = "wait_mute"; edit_msg(cid, mid, "✍️ ابعت ID الشخص لكتمه:")
     elif c == "clear_mute": u_data["muted_users"] = []; save_d(db); t, kb = user_panel(uid, u_data); edit_msg(cid, mid, t, kb)
     elif c == "menu_banned":
-        edit_msg(cid, mid, f"🤬 الكلمات الممنوعة: {', '.join(u_data['banned_words']) or 'لا يوجد'}", {"inline_keyboard": [[{"text": "➕ إضافة كلمة", "callback_data": "add_ban"}, {"text": "🗑️ مسح الكل", "callback_data": "clear_ban"}], [{"text": "🔙 رجوع", "callback_data": "main_menu"}]]})
+        edit_msg(cid, mid, f"🤬 الكلمات الممنوعة: {', '.join(u_data['banned_words']) or 'لا يوجد'}", {"inline_keyboard": [[{"text": "➕ إضافة كلمة", "callback_data": "add_ban", "style": "primary"}, {"text": "🗑️ مسح الكل", "callback_data": "clear_ban", "style": "danger"}], [{"text": "🔙 رجوع", "callback_data": "main_menu", "style": "primary"}]]})
     elif c == "add_ban": st_usr[uid] = "wait_ban"; edit_msg(cid, mid, "✍️ ابعت الكلمة الممنوعة:")
     elif c == "clear_ban": u_data["banned_words"] = []; save_d(db); t, kb = user_panel(uid, u_data); edit_msg(cid, mid, t, kb)
     elif c == "menu_social":
-        edit_msg(cid, mid, f"💢 <b>روابط السوشيال:</b>\n{u_data.get('social_links', '')}", {"inline_keyboard": [[{"text": "✏️ تعديل", "callback_data": "edit_social"}], [{"text": "🔙 رجوع", "callback_data": "main_menu"}]]})
+        edit_msg(cid, mid, f"💢 <b>روابط السوشيال:</b>\n{u_data.get('social_links', '')}", {"inline_keyboard": [[{"text": "✏️ تعديل", "callback_data": "edit_social", "style": "primary"}], [{"text": "🔙 رجوع", "callback_data": "main_menu", "style": "primary"}]]})
     elif c == "edit_social": st_usr[uid] = "wait_social"; edit_msg(cid, mid, "✍️ ابعت روابط السوشيال الجديدة:")
     elif c == "broadcast_clients": st_usr[uid] = "wait_bc_clients"; edit_msg(cid, mid, "📢 ابعت نص الإذاعة لإرساله لعملائك:")
     elif c == "currency_rates":
         update_binance_rates(u_data)
         msg = f"💲 <b>أسعار USDT اللحظية (P2P):</b>\n🔴 كاش: <code>{LIVE_RATES['vf']}</code> ج\n🟣 إنستا باي: <code>{LIVE_RATES['ip']}</code> ج\n🕒 <code>{LIVE_RATES.get('updated','')}</code>"
         kb = {"inline_keyboard": [
-            [{"text": "🔄 تحديث", "callback_data": "currency_rates"}, {"text": "✏️ سعر يدوي", "callback_data": "edit_usdt"}],
-            [{"text": "سعر الكاش مباشر 🔴", "url": VF_URL}, {"text": "سعر الانستا مباشر 🟣", "url": IP_URL}],
-            [{"text": "🔙 رجوع", "callback_data": "main_menu"}]
-        ]}
-        edit_msg(cid, mid, msg, kb)
-    elif c == "edit_usdt": st_usr[uid] = "wait_usdt"; edit_msg(cid, mid, "✍️ ابعت السعر الاحتياطي:")
-    elif c == "owner_panel" and uid == str(ADMIN_ID): t, kb = owner_panel_ui(); edit_msg(cid, mid, t, kb)
-    elif c.startswith("gl_") and uid == str(ADMIN_ID):
-        k = c[3:]; db["global_locks"][k] = not db["global_locks"][k]; save_d(db); t, kb = owner_panel_ui(); edit_msg(cid, mid, t, kb)
-    elif c == "ban_bot_user" and uid == str(ADMIN_ID): st_usr[uid] = "wait_ban_bot"; edit_msg(cid, mid, "✍️ ابعت ID المستخدم لحظر استخدامه للبوت:")
+            [{"text": "🔄 تحديث", "callback_data": "currency_rates", "style": "primary"}, {"text": "✏️ سعر يدوي", "callback_data": "edit_usdt", "style": "primary"}],
+                elif c == "ban_bot_user" and uid == str(ADMIN_ID): st_usr[uid] = "wait_ban_bot"; edit_msg(cid, mid, "✍️ ابعت ID المستخدم لحظر استخدامه للبوت:")
     elif c == "unban_bot_user" and uid == str(ADMIN_ID): st_usr[uid] = "wait_unban_bot"; edit_msg(cid, mid, "✍️ ابعت ID المستخدم لفك حظره:")
     elif c == "owner_broadcast" and uid == str(ADMIN_ID): st_usr[uid] = "wait_owner_bc"; edit_msg(cid, mid, "📢 ابعت نص الإذاعة لكل مستخدمين البوت:")
+
 def handle_msg(m):
     cid, uid, txt = m["chat"]["id"], str(m.get("from", {}).get("id")), (m.get("text") or "").strip()
     if not txt: return
@@ -280,11 +291,9 @@ def handle_msg(m):
         send_msg(cid, "🚫 تم إيقاف صلاحية استخدامك للبوت من قبل المالك."); return
     u_data = get_u(uid)
 
-    ls = [l.strip() for l in txt.splitlines() if l.strip()]
-    if len(ls) == 2 and ls[0].startswith("01") and len(ls[0]) == 11 and ls[0].isdigit() and ls[1].replace(".", "", 1).isdigit():
-        ph, am = ls[0], ls[1]
-        kb = {"inline_keyboard": [[{"text": "فودافون 🔴", "copy_text": {"text": f"*9*7*{ph}*{am}#"}}], [{"text": "اورنج 🟠", "copy_text": {"text": f"#7115*1*1*1*{ph}*{am}#"}}], [{"text": "اتصالات 🟢", "copy_text": {"text": f"*777*1*{ph}*{am}#"}}]]}
-        send_msg(cid, f"📲 <b>أكواد التحويل:</b> <code>{ph}</code> | <code>{am}</code> ج", kb=kb); return
+    ph, am = parse_transfer_text(txt)
+    if ph and am:
+        send_msg(cid, f"📲 <b>أكواد التحويل:</b> <code>{ph}</code> | <code>{am}</code> ج", kb=transfer_copy_kb(ph, am)); return
 
     if txt == "/start":
         st_usr.pop(uid, None); t, kb = user_panel(uid, u_data); send_msg(cid, t, kb); return
@@ -293,7 +302,7 @@ def handle_msg(m):
     if not st: return
     if st.startswith("wait_pay_"):
         k = st[9:]; u_data["payments"][k] = txt; save_d(db); st_usr.pop(uid, None)
-        send_msg(cid, "✅ تم الحفظ.", {"inline_keyboard": [[{"text": "رجوع ↩️", "callback_data": "pay_eg_networks" if k.startswith("eg_") else "menu_payment"}]]})
+        send_msg(cid, "✅ تم الحفظ.", {"inline_keyboard": [[{"text": "رجوع ↩️", "callback_data": "pay_eg_networks" if k.startswith("eg_") else "menu_payment", "style": "primary"}]]})
     elif st == "wait_trigger": st_usr[f"{uid}_tmp"] = txt; st_usr[uid] = "wait_resp"; send_msg(cid, "✍️ ابعت الرد (تقدر تنسق الخط Mono أو Bold وهيتحفظ بنفس الشكل):")
     elif st == "wait_resp":
         trig = st_usr.pop(f"{uid}_tmp")
@@ -352,3 +361,4 @@ while True:
                     if inf and get_u(inf["owner"])["anti_delete"] and db["global_locks"]["antidel"]:
                         send_msg(int(inf["owner"]), f"🗑️ <b>رسالة محذوفة!</b>\n👤 الاسم: {inf['name']}\n🔗 اليوزر: {inf['user']}\n🆔 الآيدي: <code>{inf['id']}</code>\n💬 الرسالة: <code>{inf['text']}</code>")
         except Exception as e: print("Err:", e)
+
