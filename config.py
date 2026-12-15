@@ -41,38 +41,39 @@ def load_d():
 def save_d(d):
     with open(DATA_FILE, "w", encoding="utf-8") as f: json.dump(d, f, ensure_ascii=False, indent=2)
 
+def fetch_okx_p2p(pay_method):
+    try:
+        u = f"https://okx.com{pay_method}&userType=all&showTrade=false&showFollow=false&showAlreadyTraded=false&isAbleFilter=false"
+        req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            res = json.loads(r.read().decode())
+            orders = res.get("data", {}).get("sell", [])
+            if orders:
+                return float(orders[0]["price"])
+    except Exception:
+        pass
+    return None
+
 def fetch_p2p(pay_type):
     try:
-        u = "https://binance.com" + "/bapi/c2c/v2/friendly/c2c/adv/search"
-        payload = {
-            "fiat": "EGP",
-            "page": 1,
-            "rows": 5,
-            "tradeType": "BUY",
-            "asset": "USDT",
-            "publisherType": "merchant",
-            "payTypes": [pay_type]
-        }
-        headers = {
-            "Content-Type": "application/json",
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-            "lang": "ar"
-        }
+        u = "https://binance.com"
+        payload = {"fiat": "EGP", "page": 1, "rows": 5, "tradeType": "BUY", "asset": "USDT", "publisherType": "merchant", "payTypes": [pay_type]}
+        headers = {"Content-Type": "application/json", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "lang": "ar"}
         req = urllib.request.Request(u, data=json.dumps(payload).encode(), headers=headers)
-        with urllib.request.urlopen(req, timeout=5) as r:
+        with urllib.request.urlopen(req, timeout=4) as r:
             items = json.loads(r.read().decode()).get("data", [])
             for item in items:
                 if item.get("privilegeType") is None:
                     return float(item["adv"]["price"])
             if items:
                 return float(items[0]["adv"]["price"])
-    except Exception as ex:
-        print("P2P Error:", ex)
+    except Exception:
+        pass
     return None
 
 def update_binance_rates(data):
-    vf = fetch_p2p("Vodafonecash")
-    ip = fetch_p2p("InstaPay")
+    vf = fetch_p2p("Vodafonecash") or fetch_okx_p2p("Vodafone+Cash")
+    ip = fetch_p2p("InstaPay") or fetch_okx_p2p("InstaPay")
     fb = float(data.get("manual_usdt_rate", 50.0))
     if vf: LIVE_RATES["vf"] = vf
     elif "vf" not in LIVE_RATES: LIVE_RATES["vf"] = fb
