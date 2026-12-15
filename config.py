@@ -60,18 +60,27 @@ def fetch_p2p(pay_type):
             "payTypes": [pay_type],
             "classifies": ["mass", "profession", "fiat_trade"]
         }
-        req = urllib.request.Request(
-            u,
-            data=json.dumps(payload).encode(),
-            headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0", "lang": "ar"}
-        )
-        with urllib.request.urlopen(req, timeout=3) as r:
-            items = json.loads(r.read().decode()).get("data", [])
+        headers = {
+            "Content-Type": "application/json",
+            "Accept": "*/*",
+            "Origin": "https://binance.com",
+            "Referer": f"https://binance.com{pay_type}/USDT?fiat=EGP",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            "clienttype": "web",
+            "lang": "ar"
+        }
+        req = urllib.request.Request(u, data=json.dumps(payload).encode(), headers=headers)
+        with urllib.request.urlopen(req, timeout=5) as r:
+            res_data = json.loads(r.read().decode())
+            items = res_data.get("data", [])
             for item in items:
                 if item.get("privilegeType") is None:
                     return float(item["adv"]["price"])
             if items:
                 return float(items[0]["adv"]["price"])
+    except Exception as ex:
+        print("P2P Error:", ex)
+    return None
     except Exception:
         pass
     return None
