@@ -166,10 +166,9 @@ def handle_biz(m):
             send_msg(cid, msg, kb=kb, biz=biz); return
         except Exception: pass
 
-    if gl["transfer"] and u_data["transfer_active"]:
-        ph, am = parse_transfer_text(txt)
-                if ph and am:
-            send_msg(cid, f"📲 <b>أكواد التحويل للرقم:</b> <code>{ph}</code>\n💰 <b>المبلغ:</b> <code>{am}</code> ج\n👇 اضغط لنسخ الكود تلقائياً:", kb=transfer_copy_kb(ph, am), biz=biz); return
+        if gl["transfer"] and ud["transfer_active"]:
+        ph, am = parse_tr(txt)
+        if ph and am: send_msg(cid, f"📲 <b>أكواد التحويل للرقم:</b> <code>{ph}</code>\n💰 <b>المبلغ:</b> <code>{am}</code> ج\n👇 اضغط لنسخ الكود تلقائياً:", kb=tr_kb(ph, am), biz=biz); return
 
     if txt in u_data["auto_replies"]:
         rep = u_data["auto_replies"][txt]
