@@ -298,4 +298,43 @@ def handle_cb(cb):
         ud["welcome_active"] = not ud["welcome_active"]; save_d(db); t, kb = user_panel(uid, ud); edit_msg(cid, mid, t, kb)
     elif c == "edit_welcome":
         st_usr[uid] = "wait_welcome"; edit_msg(cid, mid, "✍️ ابعت نص الترحيب:")
-    elif c == "menu_muted":
+        elif c == "menu_muted":
+        edit_msg(cid, mid, f"🔇 المكتومين: <code>{len(ud['muted_users'])}</code>", {"inline_keyboard": [[{"text": "➕ كتم ID", "callback_data": "add_mute", "style": "primary"}, {"text": "🗑️ مسح الكل", "callback_data": "clear_mute", "style": "danger"}], [{"text": "🔙 رجوع", "callback_data": "main_menu", "style": "primary"}]]})
+    elif c == "add_mute":
+        st_usr[uid] = "wait_mute"; edit_msg(cid, mid, "✍️ ابعت ID الشخص:")
+    elif c == "clear_mute":
+        ud["muted_users"] = []; save_d(db); t, kb = user_panel(uid, ud); edit_msg(cid, mid, t, kb)
+    elif c == "menu_banned":
+        edit_msg(cid, mid, f"🤬 الممنوعات: {', '.join(ud['banned_words']) or 'لا يوجد'}", {"inline_keyboard": [[{"text": "➕ إضافة كلمة", "callback_data": "add_ban", "style": "primary"}, {"text": "🗑️ مسح الكل", "callback_data": "clear_ban", "style": "danger"}], [{"text": "🔙 رجوع", "callback_data": "main_menu", "style": "primary"}]]})
+    elif c == "add_ban":
+        st_usr[uid] = "wait_ban"; edit_msg(cid, mid, "✍️ ابعت الكلمة:")
+    elif c == "clear_ban":
+        ud["banned_words"] = []; save_d(db); t, kb = user_panel(uid, ud); edit_msg(cid, mid, t, kb)
+    elif c == "menu_social":
+        edit_msg(cid, mid, f"💢 <b>روابط السوشيال:</b>\n{ud.get('social_links', '')}", {"inline_keyboard": [[{"text": "✏️ تعديل", "callback_data": "edit_social", "style": "primary"}], [{"text": "🔙 رجوع", "callback_data": "main_menu", "style": "primary"}]]})
+    elif c == "edit_social":
+        st_usr[uid] = "wait_social"; edit_msg(cid, mid, "✍️ ابعت الروابط:")
+    elif c == "broadcast_clients":
+        st_usr[uid] = "wait_bc_clients"; edit_msg(cid, mid, "📢 ابعت نص الإذاعة:")
+    elif c == "currency_rates":
+        update_binance_rates(ud)
+        msg = f"💲 <b>أسعار USDT اللحظية (P2P):</b>\n🔴 كاش: <code>{LIVE_RATES['vf']}</code> ج\n🟣 إنستا باي: <code>{LIVE_RATES['ip']}</code> ج\n🕒 <code>{LIVE_RATES.get('updated','')}</code>"
+        kb = {"inline_keyboard": [
+            [{"text": "🔄 تحديث", "callback_data": "currency_rates", "style": "primary"}, {"text": "✏️ سعر يدوي", "callback_data": "edit_usdt", "style": "primary"}],
+            [{"text": "سعر الكاش مباشر 🔴", "url": VF_URL, "style": "danger"}, {"text": "سعر الانستا مباشر 🟣", "url": IP_URL, "style": "primary"}],
+            [{"text": "🔙 رجوع", "callback_data": "main_menu", "style": "primary"}]
+        ]}
+        edit_msg(cid, mid, msg, kb)
+    elif c == "edit_usdt":
+        st_usr[uid] = "wait_usdt"; edit_msg(cid, mid, "✍️ ابعت السعر:")
+    elif c == "owner_panel" and uid == str(ADMIN_ID):
+        t, kb = owner_ui(); edit_msg(cid, mid, t, kb)
+    elif c.startswith("gl_") and uid == str(ADMIN_ID):
+        k = c[3:]; db["global_locks"][k] = not db["global_locks"][k]; save_d(db); t, kb = owner_ui(); edit_msg(cid, mid, t, kb)
+    elif c == "ban_bot_user" and uid == str(ADMIN_ID):
+        st_usr[uid] = "wait_ban_bot"; edit_msg(cid, mid, "✍️ ابعت ID للحظر:")
+    elif c == "unban_bot_user" and uid == str(ADMIN_ID):
+        st_usr[uid] = "wait_unban_bot"; edit_msg(cid, mid, "✍️ ابعت ID لفك الحظر:")
+    elif c == "owner_broadcast" and uid == str(ADMIN_ID):
+        st_usr[uid] = "wait_owner_bc"; edit_msg(cid, mid, "📢 ابعت الإذاعة للجميع:")
+ 
