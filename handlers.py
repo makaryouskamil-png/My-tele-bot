@@ -42,15 +42,15 @@ async def handle_private(e, u_cli, b_cli, data, cache, bot_un):
         ls = [l.strip() for l in txt.splitlines() if l.strip()]
         if len(ls) == 2 and re.match(r"^01\d{9}$", ls[0]) and ls[1].replace(".", "", 1).isdigit():
             ph, am = ls[0], ls[1]
-            try:
-                res = await u_cli.inline_query(bot_un, f"{ph} {am}")
-                if res:
-                    await res[0].click(e.chat_id, reply_to=e.id)
-                    return
-            except Exception:
-                msg = f"📲 <b>أكواد تحويل مبلغ {am} جنيه للرقم {ph} (اضغط على الكود للنسخ):</b>\n\n🔴 <b>فودافون:</b>\n<code>*9*7*{ph}*{am}#</code>\n\n🟠 <b>اورنج:</b>\n<code>#7115*1*1*1*{ph}*{am}#</code>\n\n🟢 <b>اتصالات:</b>\n<code>*777*1*{ph}*{am}#</code>"
-                await e.reply(msg, parse_mode="html")
-                return
+            msg = (
+                f"📲 <b>أكواد تحويل {am} ج للرقم {ph}:</b>\n"
+                f"<i>(اضغط على الكود للنسخ التلقائي)</i>\n\n"
+                f"🔴 <b>فودافون كاش:</b>\n<code>*9*7*{ph}*{am}#</code>\n\n"
+                f"🟠 <b>أورنج كاش:</b>\n<code>#7115*1*1*1*{ph}*{am}#</code>\n\n"
+                f"🟢 <b>اتصالات كاش:</b>\n<code>*777*1*{ph}*{am}#</code>"
+            )
+            await e.reply(msg, parse_mode="html")
+            return
 
     if txt in data["auto_replies"]:
         await e.reply(data["auto_replies"][txt])
