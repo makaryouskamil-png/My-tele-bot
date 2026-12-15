@@ -33,7 +33,22 @@ async def start_h(e):
 
 @b_cli.on(events.InlineQuery)
 async def inl_h(e):
-    p = e.text.strip().split()
+    q = e.text.strip()
+    if q.startswith("usd_"):
+        usd = float(q[4:])
+        await asyncio.to_thread(update_binance_rates, data)
+        vf_r = LIVE_RATES.get("vf", get_usdt(data))
+        ip_r = LIVE_RATES.get("ip", get_usdt(data))
+        msg = (
+            f"💵 **حساب {usd:g}$ بسعر المنصة اللحظي:**\n\n"
+            f"🔴 **فودافون كاش:** `{round(usd * vf_r, 2):g}` جنيه *(سعر الدولار: {vf_r})*\n"
+            f"🟣 **إنستا باي:** `{round(usd * ip_r, 2):g}` جنيه *(سعر الدولار: {ip_r})*\n"
+            f"🕒 **آخر تحديث:** `{LIVE_RATES.get('updated', 'الآن')}`"
+        )
+        btns = [[Button.inline("🔄 تحديث السعر", f"refusd_{usd}".encode())]]
+        await e.answer([e.builder.article(title=f"حساب {usd:g}$", text=msg, buttons=btns)], cache_time=0)
+        return
+    p = q.split()
     if len(p) == 2 and p[0].isdigit() and p[1].replace(".", "", 1).isdigit():
         ph, am = p[0], p[1]
         btns = [[Button.inline("فودافون 🔴", f"tr_vf_{ph}_{am}".encode())], [Button.inline("اورنج 🟠", f"tr_or_{ph}_{am}".encode())], [Button.inline("اتصالات 🟢", f"tr_et_{ph}_{am}".encode())]]
@@ -47,6 +62,23 @@ async def cb_h(e):
         codes = {"vf": ("فودافون 🔴", f"*9*7*{ph}*{am}#"), "or": ("اورنج 🟠", f"#7115*1*1*1*{ph}*{am}#"), "et": ("اتصالات 🟢", f"*777*1*{ph}*{am}#")}
         name, code = codes[net]
         await e.edit(f"✅ <b>كود تحويل {name} (اضغط على الكود للنسخ):</b>\n\n<code>{code}</code>", parse_mode="html")
+        return
+    if c.startswith("refusd_"):
+        usd = float(c[7:])
+        await e.answer("⏳ جاري سحب السعر اللحظي من المنصة...")
+        await asyncio.to_thread(update_binance_rates, data)
+        vf_r = LIVE_RATES.get("vf", get_usdt(data))
+        ip_r = LIVE_RATES.get("ip", get_usdt(data))
+        msg = (
+            f"💵 **حساب {usd:g}$ بسعر المنصة اللحظي:**\n\n"
+            f"🔴 **فودافون كاش:** `{round(usd * vf_r, 2):g}` جنيه *(سعر الدولار: {vf_r})*\n"
+            f"🟣 **إنستا باي:** `{round(usd * ip_r, 2):g}` جنيه *(سعر الدولار: {ip_r})*\n"
+            f"🕒 **آخر تحديث:** `{LIVE_RATES.get('updated', 'الآن')}`"
+        )
+        try:
+            await e.edit(msg, buttons=[[Button.inline("🔄 تحديث السعر", f"refusd_{usd}".encode())]])
+        except Exception:
+            pass
         return
     if e.sender_id != ADMIN_ID: return
     if c == "main_menu": st_adm.pop(ADMIN_ID, None); await show_ui(e, main_ui)
@@ -108,6 +140,10 @@ async def cb_h(e):
     elif c == "toggle_ap": data["auto_post_active"] = not data["auto_post_active"]; save_d(data); await show_ui(e, main_ui)
     elif c == "set_ap": st_adm[ADMIN_ID] = "wait_ap_msg"; await e.edit("✍️ ابعت نص الإعلان:")
     else: await e.answer("اكتب مسألة حسابية في أي شات للحساب التلقائي!", alert=True)
+
+@b_cli.on(events.NewMessage(from_users=ADMIN_ID))
+async def adm_h(e):
+    if e.text and e.text.startswith("/"): return
 @b_cli.on(events.NewMessage(from_users=ADMIN_ID))
 async def adm_h(e):
     if e.text and e.text.startswith("/"): return
@@ -139,7 +175,7 @@ async def u_in(e):
 
 @u_cli.on(events.NewMessage(outgoing=True))
 async def u_out(e):
-    await handle_outgoing(e, u_cli, data)
+    await handle_outgoing(e, u_cli, data, BOT_UN)
 
 @u_cli.on(events.MessageDeleted())
 async def del_h(e):
