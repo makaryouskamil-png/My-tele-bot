@@ -37,15 +37,14 @@ async def inl_h(e):
     if len(p) == 2 and p[0].isdigit() and p[1].replace(".", "", 1).isdigit():
         ph, am = p[0], p[1]
         c_vf, c_or, c_et = f"*9*7*{ph}*{am}#", f"#7115*1*1*1*{ph}*{am}#", f"*777*1*{ph}*{am}#"
-        try:
-            from telethon.tl.types import KeyboardButtonCopy, KeyboardButtonRow, ReplyInlineMarkup
-            markup = ReplyInlineMarkup(rows=[
-                KeyboardButtonRow(buttons=[KeyboardButtonCopy(text="فودافون 🔴", copy_text=c_vf)]),
-                KeyboardButtonRow(buttons=[KeyboardButtonCopy(text="اورنج 🟠", copy_text=c_or)]),
-                KeyboardButtonRow(buttons=[KeyboardButtonCopy(text="اتصالات 🟢", copy_text=c_et)])
-            ])
-            msg = f"📲 **تحويل `{am}` جنيه للرقم `{ph}`**\n👇 اضغط على الشبكة لنسخ الكود فوراً:"
-            await e.answer([e.builder.article(title=f"تحويل {am} ج إلى {ph}", text=msg, buttons=markup)], cache_time=0)
+        from telethon.tl.types import KeyboardButtonCopy
+        btns = [
+            [KeyboardButtonCopy(text="فودافون 🔴", copy_text=c_vf)],
+            [KeyboardButtonCopy(text="اورنج 🟠", copy_text=c_or)],
+            [KeyboardButtonCopy(text="اتصالات 🟢", copy_text=c_et)]
+        ]
+        msg = f"📲 **تحويل `{am}` جنيه للرقم `{ph}`**\n👇 اضغط على الشبكة لنسخ الكود تلقائياً:"
+        await e.answer([e.builder.article(title=f"تحويل {am} ج إلى {ph}", text=msg, buttons=btns)], cache_time=0)
         except Exception:
             btns = [
                 [Button.inline("فودافون 🔴", f"tr_vf_{ph}_{am}".encode())],
