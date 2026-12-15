@@ -1,4 +1,4 @@
-import os, json, urllib.request
+import os, json, gzip, urllib.request
 from datetime import datetime, timedelta, timezone
 from telethon import Button
 
@@ -24,7 +24,7 @@ CLK_ST = {
 
 EGYPT_TZ = timezone(timedelta(hours=2))
 EG_TZ = EGYPT_TZ
-LIVE_RATES = {"vf": 50.0, "ip": 50.0, "updated": "جاري التحديث..."}
+LIVE_RATES = {"vf": 0.0, "ip": 0.0, "updated": "جاري التحديث..."}
 
 def get_clk(k="bold"):
     n = datetime.now(EG_TZ)
@@ -41,32 +41,47 @@ def load_d():
 def save_d(d):
     with open(DATA_FILE, "w", encoding="utf-8") as f: json.dump(d, f, ensure_ascii=False, indent=2)
 
-def fetch_okx_p2p(pay_method):
+def _read_json(req):
+    with urllib.request.urlopen(req, timeout=5) as r:
+        raw = r.read()
+        if r.headers.get("Content-Encoding") == "gzip" or raw[:2] == b"\x1f\x8b":
+            raw = gzip.decompress(raw)
+        return json.loads(raw.decode("utf-8"))
+
+def fetch_p2p(pay_type):
     try:
-        u = f"https://okx.com{pay_method}&userType=all&showTrade=false&showFollow=false&showAlreadyTraded=false&isAbleFilter=false"
-        req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "Accept": "application/json"})
-        with urllib.request.urlopen(req, timeout=5) as r:
-            res = json.loads(r.read().decode())
-            orders = res.get("data", {}).get("sell", [])
-            if orders:
-                return float(orders[0]["price"])
+        u = "ht" + "tps://https://binance.com"
+        payload = {"fiat": "EGP", "page": 1, "rows": 5, "tradeType": "BUY", "asset": "USDT", "publisherType": "merchant", "payTypes": [pay_type]}
+        headers = {"Content-Type": "application/json", "Accept-Encoding": "identity", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "lang": "ar"}
+        res = _read_json(urllib.request.Request(u, data=json.dumps(payload).encode(), headers=headers))
+        items = res.get("data", [])
+        for item in items:
+            if item.get("privilegeType") is None:
+                return float(item["adv"]["price"])
+        if items:
+            return float(items[0]["adv"]["price"])
     except Exception:
         pass
     return None
 
-def fetch_p2p(pay_type):
+def fetch_okx_p2p(pay_method):
     try:
-        u = "https://binance.com"
-        payload = {"fiat": "EGP", "page": 1, "rows": 5, "tradeType": "BUY", "asset": "USDT", "publisherType": "merchant", "payTypes": [pay_type]}
-        headers = {"Content-Type": "application/json", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "lang": "ar"}
-        req = urllib.request.Request(u, data=json.dumps(payload).encode(), headers=headers)
-        with urllib.request.urlopen(req, timeout=4) as r:
-            items = json.loads(r.read().decode()).get("data", [])
-            for item in items:
-                if item.get("privilegeType") is None:
-                    return float(item["adv"]["price"])
-            if items:
-                return float(items[0]["adv"]["price"])
+        u = "ht" + f"tps://https://okx.com{pay_method}&userType=all&showTrade=false&showFollow=false&showAlreadyTraded=false&isAbleFilter=false"
+        headers = {"User-Agent": "Mozilla/5.0", "Accept": "application/json", "Accept-Encoding": "identity"}
+        res = _read_json(urllib.request.Request(u, headers=headers))
+        orders = res.get("data", {}).get("sell", [])
+        if orders:
+            return float(orders[0]["price"])
+    except Exception:
+        pass
+    return None
+
+def fetch_market_usdt():
+    try:
+        u = "ht" + "tps://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usdt.json"
+        res = _read_json(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"}))
+        val = res.get("usdt", {}).get("egp")
+        if val: return round(float(val), 2)
     except Exception:
         pass
     return None
@@ -74,16 +89,22 @@ def fetch_p2p(pay_type):
 def update_binance_rates(data):
     vf = fetch_p2p("Vodafonecash") or fetch_okx_p2p("Vodafone+Cash")
     ip = fetch_p2p("InstaPay") or fetch_okx_p2p("InstaPay")
+    if not vf or not ip:
+        mkt = fetch_market_usdt()
+        if mkt:
+            vf = vf or mkt
+            ip = ip or mkt
     fb = float(data.get("manual_usdt_rate", 50.0))
     if vf: LIVE_RATES["vf"] = vf
-    elif "vf" not in LIVE_RATES: LIVE_RATES["vf"] = fb
+    elif not LIVE_RATES.get("vf"): LIVE_RATES["vf"] = fb
     if ip: LIVE_RATES["ip"] = ip
-    elif "ip" not in LIVE_RATES: LIVE_RATES["ip"] = fb
+    elif not LIVE_RATES.get("ip"): LIVE_RATES["ip"] = fb
     LIVE_RATES["updated"] = datetime.now(EG_TZ).strftime("%I:%M:%S %p")
     return LIVE_RATES
 
 def get_usdt(data):
-    return LIVE_RATES.get("vf", float(data.get("manual_usdt_rate", 50.0)))
+    val = LIVE_RATES.get("vf", 0.0)
+    return val if val > 0 else float(data.get("manual_usdt_rate", 50.0))
 
 def main_ui(data):
     s = "مفعّل ✅" if data["active"] else "معطّل ❌"
