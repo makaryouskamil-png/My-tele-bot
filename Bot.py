@@ -38,20 +38,22 @@ async def inl_h(e):
         ph, am = p[0], p[1]
         c_vf, c_or, c_et = f"*9*7*{ph}*{am}#", f"#7115*1*1*1*{ph}*{am}#", f"*777*1*{ph}*{am}#"
         try:
-            from telethon.tl.types import KeyboardButtonCopy
-            btns = [
-                [KeyboardButtonCopy(text="فودافون 🔴", copy_text=c_vf)],
-                [KeyboardButtonCopy(text="اورنج 🟠", copy_text=c_or)],
-                [KeyboardButtonCopy(text="اتصالات 🟢", copy_text=c_et)]
-            ]
+            from telethon.tl.types import KeyboardButtonCopy, KeyboardButtonRow, ReplyInlineMarkup
+            markup = ReplyInlineMarkup(rows=[
+                KeyboardButtonRow(buttons=[KeyboardButtonCopy(text="فودافون 🔴", copy_text=c_vf)]),
+                KeyboardButtonRow(buttons=[KeyboardButtonCopy(text="اورنج 🟠", copy_text=c_or)]),
+                KeyboardButtonRow(buttons=[KeyboardButtonCopy(text="اتصالات 🟢", copy_text=c_et)])
+            ])
+            msg = f"📲 **تحويل `{am}` جنيه للرقم `{ph}`**\n👇 اضغط على الشبكة لنسخ الكود فوراً:"
+            await e.answer([e.builder.article(title=f"تحويل {am} ج إلى {ph}", text=msg, buttons=markup)], cache_time=0)
         except Exception:
             btns = [
                 [Button.inline("فودافون 🔴", f"tr_vf_{ph}_{am}".encode())],
                 [Button.inline("اورنج 🟠", f"tr_or_{ph}_{am}".encode())],
                 [Button.inline("اتصالات 🟢", f"tr_et_{ph}_{am}".encode())]
             ]
-        msg = f"📲 **تحويل `{am}` جنيه للرقم `{ph}`**\n👇 اضغط على الشبكة لنسخ الكود مباشرة:"
-        await e.answer([e.builder.article(title=f"تحويل {am} ج إلى {ph}", text=msg, buttons=btns)], cache_time=0)
+            msg = f"📲 **تحويل `{am}` جنيه للرقم `{ph}`**\n👇 اختار الشبكة:"
+            await e.answer([e.builder.article(title=f"تحويل {am} ج إلى {ph}", text=msg, buttons=btns)], cache_time=0)
 
 @b_cli.on(events.CallbackQuery)
 async def cb_h(e):
@@ -134,8 +136,6 @@ async def adm_h(e):
         await e.respond("✅ تم حفظ بيانات المحفظة.", buttons=[[Button.inline("رجوع ↩️", bk)]])
     elif st == "wait_trigger": st_adm["tmp"] = e.text.strip(); st_adm[ADMIN_ID] = "wait_resp"; await e.respond("✍️ ابعت الرد:")
     elif st == "wait_resp": data["auto_replies"][st_adm.pop("tmp")] = e.text; save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم حفظ الرد!", buttons=main_ui(data)[1])
-    elif st == "wait_welcome": data["welcome_msg"] = e.text; save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
-    elif st == "wait_usdt": data["manual_usdt_rate"] = float(e.text.strip()); save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
 @u_cli.on(events.NewMessage(incoming=True))
 async def u_in(e):
     await handle_private(e, u_cli, b_cli, data, cache, BOT_UN)
