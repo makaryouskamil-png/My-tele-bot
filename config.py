@@ -24,7 +24,7 @@ CLK_ST = {
 
 EGYPT_TZ = timezone(timedelta(hours=2))
 EG_TZ = EGYPT_TZ
-LIVE_RATES = {"vf": 50.0, "ip": 50.0, "updated": "الآن"}
+LIVE_RATES = {"vf": 50.0, "ip": 50.0, "updated": "جاري التحديث..."}
 
 def get_clk(k="bold"):
     n = datetime.now(EG_TZ)
@@ -43,36 +43,24 @@ def save_d(d):
 
 def fetch_p2p(pay_type):
     try:
-        u = "https://binance.com"
+        u = "https://binance.com" + "/bapi/c2c/v2/friendly/c2c/adv/search"
         payload = {
             "fiat": "EGP",
             "page": 1,
             "rows": 5,
             "tradeType": "BUY",
             "asset": "USDT",
-            "countries": [],
-            "proMerchantAds": False,
-            "shieldMerchantAds": False,
-            "filterType": "all",
-            "periods": [],
-            "additionalKycVerifyFilter": 0,
             "publisherType": "merchant",
-            "payTypes": [pay_type],
-            "classifies": ["mass", "profession", "fiat_trade"]
+            "payTypes": [pay_type]
         }
         headers = {
             "Content-Type": "application/json",
-            "Accept": "*/*",
-            "Origin": "https://binance.com",
-            "Referer": f"https://binance.com{pay_type}/USDT?fiat=EGP",
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-            "clienttype": "web",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
             "lang": "ar"
         }
         req = urllib.request.Request(u, data=json.dumps(payload).encode(), headers=headers)
         with urllib.request.urlopen(req, timeout=5) as r:
-            res_data = json.loads(r.read().decode())
-            items = res_data.get("data", [])
+            items = json.loads(r.read().decode()).get("data", [])
             for item in items:
                 if item.get("privilegeType") is None:
                     return float(item["adv"]["price"])
@@ -80,9 +68,6 @@ def fetch_p2p(pay_type):
                 return float(items[0]["adv"]["price"])
     except Exception as ex:
         print("P2P Error:", ex)
-    return None
-    except Exception:
-        pass
     return None
 
 def update_binance_rates(data):
