@@ -1,1 +1,1 @@
-telethon>=1.38.0
+telethon
