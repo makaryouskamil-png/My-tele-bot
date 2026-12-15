@@ -36,24 +36,15 @@ async def inl_h(e):
     p = e.text.strip().split()
     if len(p) == 2 and p[0].isdigit() and p[1].replace(".", "", 1).isdigit():
         ph, am = p[0], p[1]
-        btns = [
-            [Button.inline("فودافون 🔴", f"tr_vf_{ph}_{am}".encode())],
-            [Button.inline("اورنج 🟠", f"tr_or_{ph}_{am}".encode())],
-            [Button.inline("اتصالات 🟢", f"tr_et_{ph}_{am}".encode())]
-        ]
-        msg = f"📲 **تحويل `{am}` جنيه للرقم `{ph}`**\n👇 اختار الشبكة بالأسفل:"
-        await e.answer([e.builder.article(title=f"تحويل {am} ج إلى {ph}", text=msg, buttons=btns)], cache_time=0)
+        btns = [[Button.inline("فودافون 🔴", f"tr_vf_{ph}_{am}".encode())], [Button.inline("اورنج 🟠", f"tr_or_{ph}_{am}".encode())], [Button.inline("اتصالات 🟢", f"tr_et_{ph}_{am}".encode())]]
+        await e.answer([e.builder.article(title=f"تحويل {am} ج إلى {ph}", text=f"📲 **تحويل `{am}` جنيه للرقم `{ph}`**\n👇 اختار الشبكة بالأسفل:", buttons=btns)], cache_time=0)
 
 @b_cli.on(events.CallbackQuery)
 async def cb_h(e):
     c = e.data.decode()
     if c.startswith("tr_"):
         _, net, ph, am = c.split("_")
-        codes = {
-            "vf": ("فودافون 🔴", f"*9*7*{ph}*{am}#"),
-            "or": ("اورنج 🟠", f"#7115*1*1*1*{ph}*{am}#"),
-            "et": ("اتصالات 🟢", f"*777*1*{ph}*{am}#")
-        }
+        codes = {"vf": ("فودافون 🔴", f"*9*7*{ph}*{am}#"), "or": ("اورنج 🟠", f"#7115*1*1*1*{ph}*{am}#"), "et": ("اتصالات 🟢", f"*777*1*{ph}*{am}#")}
         name, code = codes[net]
         await e.edit(f"✅ <b>كود تحويل {name} (اضغط على الكود للنسخ):</b>\n\n<code>{code}</code>", parse_mode="html")
         return
@@ -135,3 +126,66 @@ async def adm_h(e):
     elif st == "wait_ban": data["banned_words"].append(e.text.strip()); save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
     elif st == "wait_bc":
         st_adm.pop(ADMIN_ID, None)
+        for u in data["welcomed_users"]:
+            try: await u_cli.send_message(u, e.text); await asyncio.sleep(1)
+            except Exception: pass
+        await e.respond("✅ تم الإرسال!", buttons=main_ui(data)[1])
+@u_cli.on(events.NewMessage(incoming=True))
+async def u_in(e):
+    await handle_private(e, u_cli, b_cli, data, cache, BOT_UN)
+
+@u_cli.on(events.NewMessage(outgoing=True))
+async def u_out(e):
+    await handle_outgoing(e, u_cli, data)
+
+@u_cli.on(events.MessageDeleted())
+async def del_h(e):
+    if data["active"] and data["anti_delete"]:
+        for i in e.deleted_ids:
+            if i in cache:
+                inf = cache.pop(i)
+                await b_cli.send_message(ADMIN_ID, f"🗑️ **رسالة محذوفة!**\n👤 {inf['name']} (`{inf['id']}`)\n💬 `{inf['text']}`")
+
+@u_cli.on(events.MessageEdited(incoming=True))
+async def edit_h(e):
+    if data["active"] and data["anti_delete"] and e.is_private and e.id in cache:
+        inf = cache[e.id]
+        old, new = inf["text"], e.raw_text or "[ميديا]"
+        if old != new:
+            cache[e.id]["text"] = new
+            await b_cli.send_message(ADMIN_ID, f"✏️ **تعديل رسالة!**\n👤 {inf['name']}\n📜 قبل: `{old}`\n🆕 بعد: `{new}`")
+
+async def rates_loop():
+    while True:
+        await asyncio.to_thread(update_binance_rates, data)
+        await asyncio.sleep(3)
+
+async def bg():
+    lp = 0
+    while True:
+        await asyncio.sleep(60 - datetime.now(EG_TZ).second)
+        if not data["active"]:
+            continue
+        if data["live_clock"]:
+            await upd_clk()
+        if data["auto_post_active"] and data["auto_post_msg"]:
+            lp += 1
+            if lp >= data["auto_post_delay"]:
+                lp = 0
+                async for d in u_cli.iter_dialogs():
+                    if d.is_group:
+                        try:
+                            await u_cli.send_message(d.id, data["auto_post_msg"])
+                            await asyncio.sleep(3)
+                        except Exception:
+                            pass
+
+async def main():
+    global BOT_UN
+    await b_cli.start(bot_token=BOT_TOKEN)
+    await u_cli.start()
+    BOT_UN = (await b_cli.get_me()).username
+    print("OK:", BOT_UN)
+    await asyncio.gather(b_cli.run_until_disconnected(), u_cli.run_until_disconnected(), bg(), rates_loop())
+
+asyncio.run(main())
