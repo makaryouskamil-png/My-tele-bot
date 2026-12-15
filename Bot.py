@@ -36,8 +36,22 @@ async def inl_h(e):
     p = e.text.strip().split()
     if len(p) == 2 and p[0].isdigit() and p[1].replace(".", "", 1).isdigit():
         ph, am = p[0], p[1]
-        btns = [[Button.inline("فودافون", f"tr_vf_{ph}_{am}".encode())], [Button.inline("اورنج", f"tr_or_{ph}_{am}".encode())], [Button.inline("اتصالات", f"tr_et_{ph}_{am}".encode())]]
-        await e.answer([e.builder.article(title=f"تحويل {am} ج إلى {ph}", text=f"📲 **تحويل `{am}` جنيه للرقم `{ph}`**\n👇 اختار الشبكة:", buttons=btns)], cache_time=0)
+        c_vf, c_or, c_et = f"*9*7*{ph}*{am}#", f"#7115*1*1*1*{ph}*{am}#", f"*777*1*{ph}*{am}#"
+        try:
+            from telethon.tl.types import KeyboardButtonCopy
+            btns = [
+                [KeyboardButtonCopy(text="فودافون 🔴", copy_text=c_vf)],
+                [KeyboardButtonCopy(text="اورنج 🟠", copy_text=c_or)],
+                [KeyboardButtonCopy(text="اتصالات 🟢", copy_text=c_et)]
+            ]
+        except Exception:
+            btns = [
+                [Button.inline("فودافون 🔴", f"tr_vf_{ph}_{am}".encode())],
+                [Button.inline("اورنج 🟠", f"tr_or_{ph}_{am}".encode())],
+                [Button.inline("اتصالات 🟢", f"tr_et_{ph}_{am}".encode())]
+            ]
+        msg = f"📲 **تحويل `{am}` جنيه للرقم `{ph}`**\n👇 اضغط على الشبكة لنسخ الكود مباشرة:"
+        await e.answer([e.builder.article(title=f"تحويل {am} ج إلى {ph}", text=msg, buttons=btns)], cache_time=0)
 
 @b_cli.on(events.CallbackQuery)
 async def cb_h(e):
@@ -122,14 +136,6 @@ async def adm_h(e):
     elif st == "wait_resp": data["auto_replies"][st_adm.pop("tmp")] = e.text; save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم حفظ الرد!", buttons=main_ui(data)[1])
     elif st == "wait_welcome": data["welcome_msg"] = e.text; save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
     elif st == "wait_usdt": data["manual_usdt_rate"] = float(e.text.strip()); save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
-    elif st == "wait_mute": data["muted_users"].append(int(e.text.strip())); save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
-    elif st == "wait_ban": data["banned_words"].append(e.text.strip()); save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
-    elif st == "wait_bc":
-        st_adm.pop(ADMIN_ID, None)
-        for u in data["welcomed_users"]:
-            try: await u_cli.send_message(u, e.text); await asyncio.sleep(1)
-            except Exception: pass
-        await e.respond("✅ تم الإرسال!", buttons=main_ui(data)[1])
 @u_cli.on(events.NewMessage(incoming=True))
 async def u_in(e):
     await handle_private(e, u_cli, b_cli, data, cache, BOT_UN)
