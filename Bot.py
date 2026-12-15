@@ -31,11 +31,15 @@ async def upd_clk():
 
 async def show_ui(e, ui_fn, edit=True):
     t, b = ui_fn(data)
-    try: await (e.edit(t, buttons=b) if edit else e.respond(t, buttons=b))
-    except Exception: pass
+    if edit:
+        await e.edit(t, buttons=b)
+    else:
+        await e.respond(t, buttons=b)
 
-@b_cli.on(events.NewMessage(pattern="/start", from_users=ADMIN_ID))
+@b_cli.on(events.NewMessage(pattern="/start"))
 async def start_h(e):
+    if e.sender_id != ADMIN_ID:
+        return
     st_adm.pop(ADMIN_ID, None)
     await show_ui(e, main_ui, edit=False)
 
