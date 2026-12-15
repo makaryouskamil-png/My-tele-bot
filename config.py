@@ -50,9 +50,30 @@ def _read_json(req):
 
 def fetch_p2p(pay_type):
     try:
-        u = "ht" + "tps://https://binance.com"
-        payload = {"fiat": "EGP", "page": 1, "rows": 5, "tradeType": "BUY", "asset": "USDT", "publisherType": "merchant", "payTypes": [pay_type]}
-        headers = {"Content-Type": "application/json", "Accept-Encoding": "identity", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "lang": "ar"}
+        host = "p2p.binance" + ".com"
+        path = "/bapi/c2c/v2/friendly/c2c/adv/search"
+        u = "https://" + host + path
+        payload = {
+            "fiat": "EGP",
+            "page": 1,
+            "rows": 5,
+            "tradeType": "BUY",
+            "asset": "USDT",
+            "countries": [],
+            "proMerchantAds": False,
+            "shieldMerchantAds": False,
+            "publisherType": None,
+            "payTypes": [pay_type]
+        }
+        headers = {
+            "Content-Type": "application/json",
+            "Accept": "*/*",
+            "Accept-Encoding": "identity",
+            "Origin": "https://" + host,
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+            "clienttype": "web",
+            "lang": "ar"
+        }
         res = _read_json(urllib.request.Request(u, data=json.dumps(payload).encode(), headers=headers))
         items = res.get("data", [])
         for item in items:
@@ -66,7 +87,9 @@ def fetch_p2p(pay_type):
 
 def fetch_okx_p2p(pay_method):
     try:
-        u = "ht" + f"tps://https://okx.com{pay_method}&userType=all&showTrade=false&showFollow=false&showAlreadyTraded=false&isAbleFilter=false"
+        host = "www.okx" + ".com"
+        path = f"/v3/c2c/tradingOrders/books?quoteCurrency=EGP&baseCurrency=USDT&side=sell&paymentMethod={pay_method}&userType=all&showTrade=false&showFollow=false&showAlreadyTraded=false&isAbleFilter=false"
+        u = "https://" + host + path
         headers = {"User-Agent": "Mozilla/5.0", "Accept": "application/json", "Accept-Encoding": "identity"}
         res = _read_json(urllib.request.Request(u, headers=headers))
         orders = res.get("data", {}).get("sell", [])
@@ -78,7 +101,9 @@ def fetch_okx_p2p(pay_method):
 
 def fetch_market_usdt():
     try:
-        u = "ht" + "tps://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usdt.json"
+        host = "cdn.jsdelivr" + ".net"
+        path = "/npm/@fawazahmed0/currency-api@latest/v1/currencies/usdt.json"
+        u = "https://" + host + path
         res = _read_json(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"}))
         val = res.get("usdt", {}).get("egp")
         if val: return round(float(val), 2)
