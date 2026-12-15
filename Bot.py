@@ -89,7 +89,7 @@ async def cb_h(e):
     elif c == "edit_welcome": st_adm[ADMIN_ID] = "wait_welcome"; await e.edit("✍️ ابعت نص الترحيب:")
     elif c == "currency_rates":
         await asyncio.to_thread(update_binance_rates, data)
-        msg = f"💲 **أسعار USDT اللحظية (Binance P2P):**\n\n🔴 **فودافون كاش:** `{LIVE_RATES['vf']}` جنيه مصري\n🟣 **إنستا باي:** `{LIVE_RATES['ip']}` جنيه مصري\n⚙️ **السعر الاحتياطي:** `{data.get('manual_usdt_rate', 50.0)}` جنيه"
+        msg = f"💲 **أسعار USDT اللحظية (Binance P2P):**\n\n🔴 **فودافون كاش:** `{LIVE_RATES['vf']}` جنيه مصري\n🟣 **إنستا باي:** `{LIVE_RATES['ip']}` جنيه مصري\n🕒 **آخر تحديث:** `{LIVE_RATES.get('updated', 'الآن')}`\n⚙️ **السعر الاحتياطي:** `{data.get('manual_usdt_rate', 50.0)}` جنيه"
         await e.edit(msg, buttons=[[Button.inline("🔄 تحديث الآن", b"currency_rates"), Button.inline("✏️ سعر يدوي", b"edit_usdt")], [Button.inline("🔙 رجوع", b"main_menu")]])
     elif c == "edit_usdt": st_adm[ADMIN_ID] = "wait_usdt"; await e.edit("✍️ ابعت السعر الاحتياطي:")
     elif c == "menu_muted": await e.edit(f"🔇 المكتومين: {len(data['muted_users'])}", buttons=[[Button.inline("➕ كتم ID", b"add_mute"), Button.inline("🗑️ مسح", b"clear_mute")], [Button.inline("🔙 رجوع", b"main_menu")]])
@@ -127,16 +127,21 @@ async def adm_h(e):
     elif st == "wait_bc":
         st_adm.pop(ADMIN_ID, None)
         for u in data["welcomed_users"]:
+    elif st == "wait_bc":
+        st_adm.pop(ADMIN_ID, None)
+        for u in data["welcomed_users"]:
             try: await u_cli.send_message(u, e.text); await asyncio.sleep(1)
             except Exception: pass
         await e.respond("✅ تم الإرسال!", buttons=main_ui(data)[1])
+    elif st == "wait_social": data["social_links"] = e.text; save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
+    elif st == "wait_ap_msg": data["auto_post_msg"] = e.text; st_adm[ADMIN_ID] = "wait_ap_del"; await e.respond("⏱️ كل كام دقيقة؟")
+    elif st == "wait_ap_del": data["auto_post_delay"] = int(e.text.strip()); data["auto_post_active"] = True; save_d(data); st_adm.pop(ADMIN_ID, None); await e.respond("✅ تم!", buttons=main_ui(data)[1])
+
 @u_cli.on(events.NewMessage(incoming=True))
-async def u_in(e):
-    await handle_private(e, u_cli, b_cli, data, cache, BOT_UN)
+async def u_in(e): await handle_private(e, u_cli, b_cli, data, cache, BOT_UN)
 
 @u_cli.on(events.NewMessage(outgoing=True))
-async def u_out(e):
-    await handle_outgoing(e, u_cli, data)
+async def u_out(e): await handle_outgoing(e, u_cli, data)
 
 @u_cli.on(events.MessageDeleted())
 async def del_h(e):
@@ -158,27 +163,22 @@ async def edit_h(e):
 async def rates_loop():
     while True:
         await asyncio.to_thread(update_binance_rates, data)
-        await asyncio.sleep(3)
+        await asyncio.sleep(1)
 
 async def bg():
     lp = 0
     while True:
         await asyncio.sleep(60 - datetime.now(EG_TZ).second)
-        if not data["active"]:
-            continue
-        if data["live_clock"]:
-            await upd_clk()
+        if not data["active"]: continue
+        if data["live_clock"]: await upd_clk()
         if data["auto_post_active"] and data["auto_post_msg"]:
             lp += 1
             if lp >= data["auto_post_delay"]:
                 lp = 0
                 async for d in u_cli.iter_dialogs():
                     if d.is_group:
-                        try:
-                            await u_cli.send_message(d.id, data["auto_post_msg"])
-                            await asyncio.sleep(3)
-                        except Exception:
-                            pass
+                        try: await u_cli.send_message(d.id, data["auto_post_msg"]); await asyncio.sleep(3)
+                        except Exception: pass
 
 async def main():
     global BOT_UN
