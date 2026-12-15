@@ -324,11 +324,118 @@ def handle_msg(m):
         st_usr.pop(uid, None); t, kb = owner_panel_ui(); send_msg(cid, "✅ تم حظر المستخدم.", kb)
     elif st == "wait_unban_bot" and uid == str(ADMIN_ID):
         if txt in db["banned_bot_users"]: db["banned_bot_users"].remove(txt); save_d(db)
-        st_usr.pop(uid, None); t, kb = owner_panel_ui(); send_msg(cid, "✅ تم فك الحظر.", kb)
+def p_btn(ud, k):
+    return {"text": PAY_GW.get(k, k), "callback_data": f"pay_{k}", "style": "primary" if ud["payments"].get(k, "").strip() else "danger"}
+
+def handle_cb(cb):
+    cq, uid, c, m = cb["id"], str(cb["from"]["id"]), cb.get("data", ""), cb.get("message", {})
+    cid, mid, biz = m.get("chat", {}).get("id"), m.get("message_id"), m.get("business_connection_id")
+
+    if c.startswith("showpay_"):
+        _, oid, k = c.split("_", 2); ud = get_u(oid); val = ud["payments"].get(k, "").strip()
+        if not val: tg_api("answerCallbackQuery", {"callback_query_id": cq, "text": "غير متوفر.", "show_alert": True}); return
+        tg_api("answerCallbackQuery", {"callback_query_id": cq})
+        lbl = "رقم الهاتف" if k.startswith("eg_") or k in ["asiacell", "zain_cash"] else "ID"
+        edit_msg(cid, mid, f"<b>{PAY_GW.get(k, k)}</b>\n{lbl}: <code>{val}</code> ✨\n━━━━━━━━━━━━━━━━━━\nأرسل لقطة شاشة للدفع من فضلك 👤", kb={"inline_keyboard": [[{"text": "Click to copy", "copy_text": {"text": val}, "style": "primary"}]]}, biz=biz); return
+
+    if c.startswith("refusd_"):
+        _, oid, us = c.split("_"); ud = get_u(oid); tg_api("answerCallbackQuery", {"callback_query_id": cq, "text": "⏳ جاري التحديث..."})
+        update_binance_rates(ud); msg, kb = usd_data(oid, float(us), ud); edit_msg(cid, mid, msg, kb=kb, biz=biz); return
+
+    if c == "info_calc":
+        tg_api("answerCallbackQuery", {"callback_query_id": cq, "text": "اكتب أي مسألة حسابية في الشات (مثل 50*4) وهتتحسب تلقائياً!", "show_alert": True}); return
+
+    tg_api("answerCallbackQuery", {"callback_query_id": cq})
+    if uid in db["banned_bot_users"] and uid != str(ADMIN_ID): return
+    ud = get_u(uid)
+
+    if c == "main_menu": st_usr.pop(uid, None); t, kb = user_panel(uid, ud); edit_msg(cid, mid, t, kb)
+    elif c == "toggle_bot": ud["active"] = not ud["active"]; save_d(db); t, kb = user_panel(uid, ud); edit_msg(cid, mid, t, kb)
+    elif c == "menu_transfer": t, kb = tr_ui(ud); edit_msg(cid, mid, t, kb)
+    elif c == "toggle_transfer": ud["transfer_active"] = not ud["transfer_active"]; save_d(db); t, kb = tr_ui(ud); edit_msg(cid, mid, t, kb)
+    elif c == "toggle_antidel": ud["anti_delete"] = not ud["anti_delete"]; save_d(db); t, kb = user_panel(uid, ud); edit_msg(cid, mid, t, kb)
+    elif c == "toggle_bold": ud["bold_mode"] = not ud.get("bold_mode", False); save_d(db); t, kb = user_panel(uid, ud); edit_msg(cid, mid, t, kb)
+    elif c == "menu_payment":
+        st_usr.pop(uid, None); has_eg = any(ud["payments"].get(x, "").strip() for x in ["eg_orange", "eg_vodafone", "eg_etisalat", "eg_wepay", "eg_instapay"])
+        kb = {"inline_keyboard": [[{"text": "تعطيل الدفع 🔴" if ud["payment_active"] else "تفعيل الدفع 🟢", "callback_data": "toggle_payment_sec", "style": "danger" if ud["payment_active"] else "success"}], [p_btn(ud, "binance"), p_btn(ud, "bybit")], [p_btn(ud, "master_iq"), p_btn(ud, "sham_cash")], [p_btn(ud, "asiacell"), p_btn(ud, "zain_cash")], [p_btn(ud, "tonkeeper"), {"text": "شبكات مصرية 👋", "callback_data": "pay_eg_networks", "style": "primary" if has_eg else "danger"}], [p_btn(ud, "usdt"), p_btn(ud, "gram_ton")], [{"text": "رجوع 👋", "callback_data": "main_menu", "style": "primary"}]]}
+        edit_msg(cid, mid, "💳 <b>طرق الدفع</b>\n🔵 الأزرق = مضاف | 🔴 الأحمر = فارغ", kb)
+    elif c == "toggle_payment_sec": ud["payment_active"] = not ud["payment_active"]; save_d(db); t, kb = user_panel(uid, ud); edit_msg(cid, mid, t, kb)
+    elif c == "pay_eg_networks":
+        kb = {"inline_keyboard": [[p_btn(ud, "eg_orange"), p_btn(ud, "eg_vodafone")], [p_btn(ud, "eg_etisalat"), p_btn(ud, "eg_wepay")], [p_btn(ud, "eg_instapay")], [{"text": "رجوع ↩️", "callback_data": "menu_payment", "style": "primary"}]]}
+        edit_msg(cid, mid, "🇪🇬 <b>الشبكات المصرية</b>\n🔵 الأزرق = مضاف | 🔴 الأحمر = فارغ", kb)
+    elif c.startswith("pay_"):
+        k = c[4:]; cur = ud["payments"].get(k, "فارغ"); bk = "pay_eg_networks" if k.startswith("eg_") else "menu_payment"
+        edit_msg(cid, mid, f"💳 <b>{PAY_GW[k]}</b>\n<code>{cur}</code>", {"inline_keyboard": [[{"text": "✏️ تعديل", "callback_data": f"setpay_{k}", "style": "primary"}, {"text": "🗑️ حذف", "callback_data": f"delpay_{k}", "style": "danger"}], [{"text": "رجوع ↩️", "callback_data": bk, "style": "primary"}]]})
+    elif c.startswith("setpay_"):
+        k = c[7:]; st_usr[uid] = f"wait_pay_{k}"; bk = "pay_eg_networks" if k.startswith("eg_") else "menu_payment"
+        edit_msg(cid, mid, f"💭 أرسل الكود/الرقم لـ <b>{PAY_GW[k]}</b>:", {"inline_keyboard": [[{"text": "إلغاء ❌", "callback_data": bk, "style": "danger"}]]})
+    elif c.startswith("delpay_"): k = c[7:]; ud["payments"].pop(k, None); save_d(db); t, kb = user_panel(uid, ud); edit_msg(cid, mid, t, kb)
+    elif c == "menu_replies":
+        reps = ud.get("auto_replies", {})
+        rt = "\n\n".join([f"🔹 <b>{k}:</b> {v['text'] if isinstance(v, dict) else v}" for k, v in reps.items()]) if reps else "لا توجد ردود."
+        edit_msg(cid, mid, f"⚙️ <b>ردودك ({len(reps)}):</b>\n\n{rt}", {"inline_keyboard": [[{"text": "➕ إضافة رد", "callback_data": "add_reply", "style": "primary"}, {"text": "🗑️ مسح الكل", "callback_data": "clear_replies", "style": "danger"}], [{"text": "🔙 رجوع", "callback_data": "main_menu", "style": "primary"}]]})
+    elif c == "add_reply": st_usr[uid] = "wait_trigger"; edit_msg(cid, mid, "✍️ ابعت الكلمة المفتاحية:")
+    elif c == "clear_replies": ud["auto_replies"] = {}; save_d(db); t, kb = user_panel(uid, ud); edit_msg(cid, mid, t, kb)
+    elif c == "menu_welcome": edit_msg(cid, mid, f"⚠️ الترحيب ({'✅' if ud['welcome_active'] else '❌'}):\n<code>{ud['welcome_msg']}</code>", {"inline_keyboard": [[{"text": "تعطيل 🔴" if ud["welcome_active"] else "تفعيل 🟢", "callback_data": "toggle_welcome", "style": "danger" if ud["welcome_active"] else "success"}, {"text": "✏️ تعديل", "callback_data": "edit_welcome", "style": "primary"}], [{"text": "🔙 رجوع", "callback_data": "main_menu", "style": "primary"}]]})
+    elif c == "toggle_welcome": ud["welcome_active"] = not ud["welcome_active"]; save_d(db); t, kb = user_panel(uid, ud); edit_msg(cid, mid, t, kb)
+    elif c == "edit_welcome": st_usr[uid] = "wait_welcome"; edit_msg(cid, mid, "✍️ ابعت نص الترحيب:")
+    elif c == "menu_muted": edit_msg(cid, mid, f"🔇 المكتومين: <code>{len(ud['muted_users'])}</code>", {"inline_keyboard": [[{"text": "➕ كتم ID", "callback_data": "add_mute", "style": "primary"}, {"text": "🗑️ مسح الكل", "callback_data": "clear_mute", "style": "danger"}], [{"text": "🔙 رجوع", "callback_data": "main_menu", "style": "primary"}]]})
+    elif c == "add_mute": st_usr[uid] = "wait_mute"; edit_msg(cid, mid, "✍️ ابعت ID الشخص:")
+    elif c == "clear_mute": ud["muted_users"] = []; save_d(db); t, kb = user_panel(uid, ud); edit_msg(cid, mid, t, kb)
+    elif c == "menu_banned": edit_msg(cid, mid, f"🤬 الممنوعات: {', '.join(ud['banned_words']) or 'لا يوجد'}", {"inline_keyboard": [[{"text": "➕ إضافة كلمة", "callback_data": "add_ban", "style": "primary"}, {"text": "🗑️ مسح الكل", "callback_data": "clear_ban", "style": "danger"}], [{"text": "🔙 رجوع", "callback_data": "main_menu", "style": "primary"}]]})
+    elif c == "add_ban": st_usr[uid] = "wait_ban"; edit_msg(cid, mid, "✍️ ابعت الكلمة:")
+    elif c == "clear_ban": ud["banned_words"] = []; save_d(db); t, kb = user_panel(uid, ud); edit_msg(cid, mid, t, kb)
+    elif c == "menu_social": edit_msg(cid, mid, f"💢 <b>روابط السوشيال:</b>\n{ud.get('social_links', '')}", {"inline_keyboard": [[{"text": "✏️ تعديل", "callback_data": "edit_social", "style": "primary"}], [{"text": "🔙 رجوع", "callback_data": "main_menu", "style": "primary"}]]})
+    elif c == "edit_social": st_usr[uid] = "wait_social"; edit_msg(cid, mid, "✍️ ابعت الروابط:")
+    elif c == "broadcast_clients": st_usr[uid] = "wait_bc_clients"; edit_msg(cid, mid, "📢 ابعت نص الإذاعة:")
+    elif c == "currency_rates":
+        update_binance_rates(ud)
+        msg = f"💲 <b>أسعار USDT اللحظية (P2P):</b>\n🔴 كاش: <code>{LIVE_RATES['vf']}</code> ج\n🟣 إنستا باي: <code>{LIVE_RATES['ip']}</code> ج\n🕒 <code>{LIVE_RATES.get('updated','')}</code>"
+        kb = {"inline_keyboard": [[{"text": "🔄 تحديث", "callback_data": "currency_rates", "style": "primary"}, {"text": "✏️ سعر يدوي", "callback_data": "edit_usdt", "style": "primary"}], [{"text": "سعر الكاش مباشر 🔴", "url": VF_URL, "style": "danger"}, {"text": "سعر الانستا مباشر 🟣", "url": IP_URL, "style": "primary"}], [{"text": "🔙 رجوع", "callback_data": "main_menu", "style": "primary"}]]}
+        edit_msg(cid, mid, msg, kb)
+    elif c == "edit_usdt": st_usr[uid] = "wait_usdt"; edit_msg(cid, mid, "✍️ ابعت السعر:")
+    elif c == "owner_panel" and uid == str(ADMIN_ID): t, kb = owner_ui(); edit_msg(cid, mid, t, kb)
+    elif c.startswith("gl_") and uid == str(ADMIN_ID): k = c[3:]; db["global_locks"][k] = not db["global_locks"][k]; save_d(db); t, kb = owner_ui(); edit_msg(cid, mid, t, kb)
+    elif c == "ban_bot_user" and uid == str(ADMIN_ID): st_usr[uid] = "wait_ban_bot"; edit_msg(cid, mid, "✍️ ابعت ID للحظر:")
+    elif c == "unban_bot_user" and uid == str(ADMIN_ID): st_usr[uid] = "wait_unban_bot"; edit_msg(cid, mid, "✍️ ابعت ID لفك الحظر:")
+    elif c == "owner_broadcast" and uid == str(ADMIN_ID): st_usr[uid] = "wait_owner_bc"; edit_msg(cid, mid, "📢 ابعت الإذاعة للجميع:")
+def handle_msg(m):
+    cid, uid, txt = m["chat"]["id"], str(m.get("from", {}).get("id")), (m.get("text") or "").strip()
+    if not txt: return
+    if uid in db["banned_bot_users"] and uid != str(ADMIN_ID): send_msg(cid, "🚫 تم إيقاف صلاحيتك."); return
+    ud = get_u(uid)
+    ph, am = parse_tr(txt)
+    if ph and am: send_msg(cid, f"📲 <b>أكواد التحويل:</b> <code>{ph}</code> | <code>{am}</code> ج", kb=tr_kb(ph, am)); return
+    if txt == "/start": st_usr.pop(uid, None); t, kb = user_panel(uid, ud); send_msg(cid, t, kb); return
+    st = st_usr.get(uid)
+    if not st: return
+    if st.startswith("wait_pay_"):
+        k = st[9:]; ud["payments"][k] = txt; save_d(db); st_usr.pop(uid, None)
+        send_msg(cid, "✅ تم الحفظ.", {"inline_keyboard": [[{"text": "رجوع ↩️", "callback_data": "pay_eg_networks" if k.startswith("eg_") else "menu_payment", "style": "primary"}]]})
+    elif st == "wait_trigger": st_usr[f"{uid}_tmp"] = txt; st_usr[uid] = "wait_resp"; send_msg(cid, "✍️ ابعت الرد (تقدر تنسق الخط Mono أو Bold وهيتحفظ بنفس الشكل):")
+    elif st == "wait_resp":
+        ud["auto_replies"][st_usr.pop(f"{uid}_tmp")] = {"text": m.get("text", ""), "entities": m.get("entities", [])}
+        save_d(db); st_usr.pop(uid, None); t, kb = user_panel(uid, ud); send_msg(cid, "✅ تم الحفظ!", kb)
+    elif st == "wait_welcome": ud["welcome_msg"] = txt; save_d(db); st_usr.pop(uid, None); t, kb = user_panel(uid, ud); send_msg(cid, "✅ تم!", kb)
+    elif st == "wait_mute": ud["muted_users"].append(int(txt)); save_d(db); st_usr.pop(uid, None); t, kb = user_panel(uid, ud); send_msg(cid, "✅ تم!", kb)
+    elif st == "wait_ban": ud["banned_words"].append(txt); save_d(db); st_usr.pop(uid, None); t, kb = user_panel(uid, ud); send_msg(cid, "✅ تم!", kb)
+    elif st == "wait_social": ud["social_links"] = txt; save_d(db); st_usr.pop(uid, None); t, kb = user_panel(uid, ud); send_msg(cid, "✅ تم!", kb)
+    elif st == "wait_usdt": ud["manual_usdt_rate"] = float(txt); save_d(db); st_usr.pop(uid, None); t, kb = user_panel(uid, ud); send_msg(cid, "✅ تم!", kb)
+    elif st == "wait_bc_clients":
+        st_usr.pop(uid, None); biz = next((k for k, v in db["biz_map"].items() if v == uid), None)
+        if biz:
+            for c_id in ud["welcomed_users"]: send_msg(int(c_id), txt, biz=biz); time.sleep(0.5)
+        t, kb = user_panel(uid, ud); send_msg(cid, "✅ تم الإرسال!", kb)
+    elif st == "wait_ban_bot" and uid == str(ADMIN_ID):
+        if txt not in db["banned_bot_users"]: db["banned_bot_users"].append(txt); save_d(db)
+        st_usr.pop(uid, None); t, kb = owner_ui(); send_msg(cid, "✅ تم الحظر.", kb)
+    elif st == "wait_unban_bot" and uid == str(ADMIN_ID):
+        if txt in db["banned_bot_users"]: db["banned_bot_users"].remove(txt); save_d(db)
+        st_usr.pop(uid, None); t, kb = owner_ui(); send_msg(cid, "✅ تم فك الحظر.", kb)
     elif st == "wait_owner_bc" and uid == str(ADMIN_ID):
         st_usr.pop(uid, None)
         for u_id in db["users"]: send_msg(int(u_id), f"📢 <b>رسالة من إدارة البوت:</b>\n\n{txt}"); time.sleep(0.3)
-        t, kb = owner_panel_ui(); send_msg(cid, "✅ تم الإرسال لجميع المشتركين!", kb)
+        t, kb = owner_ui(); send_msg(cid, "✅ تم الإرسال!", kb)
 
 threading.Thread(target=lambda: [update_binance_rates(db) or time.sleep(5) for _ in iter(int, 1)], daemon=True).start()
 tg_api("deleteWebhook", {"drop_pending_updates": True})
@@ -340,8 +447,7 @@ while True:
     for u in res.get("result", []):
         offset = u["update_id"] + 1
         try:
-            if "business_connection" in u:
-                bc = u["business_connection"]; db["biz_map"][bc["id"]] = str(bc["user"]["id"]); save_d(db)
+            if "business_connection" in u: bc = u["business_connection"]; db["biz_map"][bc["id"]] = str(bc["user"]["id"]); save_d(db)
             elif "message" in u: handle_msg(u["message"])
             elif "callback_query" in u: handle_cb(u["callback_query"])
             elif "business_message" in u: handle_biz(u["business_message"])
@@ -361,4 +467,5 @@ while True:
                     if inf and get_u(inf["owner"])["anti_delete"] and db["global_locks"]["antidel"]:
                         send_msg(int(inf["owner"]), f"🗑️ <b>رسالة محذوفة!</b>\n👤 الاسم: {inf['name']}\n🔗 اليوزر: {inf['user']}\n🆔 الآيدي: <code>{inf['id']}</code>\n💬 الرسالة: <code>{inf['text']}</code>")
         except Exception as e: print("Err:", e)
+
 
