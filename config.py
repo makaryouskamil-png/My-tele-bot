@@ -24,7 +24,7 @@ CLK_ST = {
 
 EGYPT_TZ = timezone(timedelta(hours=2))
 EG_TZ = EGYPT_TZ
-LIVE_RATES = {"vf": 50.0, "ip": 50.0}
+LIVE_RATES = {"vf": 50.0, "ip": 50.0, "updated": "الآن"}
 
 def get_clk(k="bold"):
     n = datetime.now(EG_TZ)
@@ -44,20 +44,47 @@ def save_d(d):
 def fetch_p2p(pay_type):
     try:
         u = "https://binance.com"
-        p = json.dumps({"asset": "USDT", "fiat": "EGP", "merchantCheck": False, "page": 1, "payTypes": [pay_type], "rows": 3, "tradeType": "BUY"}).encode()
-        req = urllib.request.Request(u, data=p, headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=4) as r:
+        payload = {
+            "fiat": "EGP",
+            "page": 1,
+            "rows": 5,
+            "tradeType": "BUY",
+            "asset": "USDT",
+            "countries": [],
+            "proMerchantAds": False,
+            "shieldMerchantAds": False,
+            "filterType": "all",
+            "periods": [],
+            "additionalKycVerifyFilter": 0,
+            "publisherType": "merchant",
+            "payTypes": [pay_type],
+            "classifies": ["mass", "profession", "fiat_trade"]
+        }
+        req = urllib.request.Request(
+            u,
+            data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0", "lang": "ar"}
+        )
+        with urllib.request.urlopen(req, timeout=3) as r:
             items = json.loads(r.read().decode()).get("data", [])
-            if items: return float(items[0]["adv"]["price"])
-    except Exception: pass
+            for item in items:
+                if item.get("privilegeType") is None:
+                    return float(item["adv"]["price"])
+            if items:
+                return float(items[0]["adv"]["price"])
+    except Exception:
+        pass
     return None
 
 def update_binance_rates(data):
-    vf = fetch_p2p("VodafoneCash")
+    vf = fetch_p2p("Vodafonecash")
     ip = fetch_p2p("InstaPay")
     fb = float(data.get("manual_usdt_rate", 50.0))
-    LIVE_RATES["vf"] = vf if vf else LIVE_RATES.get("vf", fb)
-    LIVE_RATES["ip"] = ip if ip else LIVE_RATES.get("ip", fb)
+    if vf: LIVE_RATES["vf"] = vf
+    elif "vf" not in LIVE_RATES: LIVE_RATES["vf"] = fb
+    if ip: LIVE_RATES["ip"] = ip
+    elif "ip" not in LIVE_RATES: LIVE_RATES["ip"] = fb
+    LIVE_RATES["updated"] = datetime.now(EG_TZ).strftime("%I:%M:%S %p")
     return LIVE_RATES
 
 def get_usdt(data):
