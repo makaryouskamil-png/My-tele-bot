@@ -1,17 +1,5 @@
-import os, json, time, threading, urllib.request
-from http.server import HTTPServer, BaseHTTPRequestHandler
+import os, json, time, urllib.request
 from config import *
-
-class H(BaseHTTPRequestHandler):
-    def do_GET(self):
-        self.send_response(200)
-        self.end_headers()
-        self.wfile.write(b"OK")
-    def do_OPTIONS(self):
-        self.send_response(200)
-        self.end_headers()
-
-threading.Thread(target=lambda: HTTPServer(("0.0.0.0", 7860), H).serve_forever(), daemon=True).start()
 
 db = load_d()
 st_usr, msg_cache = {}, {}
@@ -59,6 +47,7 @@ def edit_msg(cid, mid, txt, kb=None, biz=None):
     if biz:
         p["business_connection_id"] = biz
     return tg_api("editMessageText", p)
+
 def parse_tr(txt):
     ls = [l.strip() for l in txt.splitlines() if l.strip()]
     if len(ls) == 2 and ls[0].startswith("01") and len(ls[0]) == 11 and ls[0].isdigit() and ls[1].replace(".", "", 1).isdigit():
@@ -130,6 +119,7 @@ def owner_ui():
         [{"text": "🔙 رجوع", "callback_data": "main_menu", "style": "primary"}]
     ]}
     return t, kb
+
 def get_owner(biz):
     if biz in db["biz_map"]:
         return db["biz_map"][biz]
@@ -205,6 +195,7 @@ def handle_biz(m):
                 edit_msg(cid, mid, f"<b>{txt}</b>", biz=biz)
             except Exception:
                 pass
+
 def handle_cb(cb):
     cq, uid, c, m = cb["id"], str(cb["from"]["id"]), cb.get("data", ""), cb.get("message", {})
     cid, mid, biz = m.get("chat", {}).get("id"), m.get("message_id"), m.get("business_connection_id")
@@ -291,7 +282,7 @@ def handle_cb(cb):
         ud["welcome_active"] = not ud["welcome_active"]; save_d(db); t, kb = user_panel(uid, ud); edit_msg(cid, mid, t, kb)
     elif c == "edit_welcome":
         st_usr[uid] = "wait_welcome"; edit_msg(cid, mid, "✍️ ابعت نص الترحيب:")
-    elif c == "menu_muted":
+        elif c == "menu_muted":
         edit_msg(cid, mid, f"🔇 المكتومين: <code>{len(ud['muted_users'])}</code>", {"inline_keyboard": [[{"text": "➕ كتم ID", "callback_data": "add_mute", "style": "primary"}, {"text": "🗑️ مسح الكل", "callback_data": "clear_mute", "style": "danger"}], [{"text": "🔙 رجوع", "callback_data": "main_menu", "style": "primary"}]]})
     elif c == "add_mute":
         st_usr[uid] = "wait_mute"; edit_msg(cid, mid, "✍️ ابعت ID الشخص:")
@@ -387,38 +378,30 @@ def handle_msg(m):
             send_msg(int(u_id), f"📢 <b>رسالة من إدارة البوت:</b>\n\n{txt}"); time.sleep(0.3)
         t, kb = owner_ui(); send_msg(cid, "✅ تم الإرسال!", kb)
 
-threading.Thread(target=lambda: [update_binance_rates(db) or time.sleep(5) for _ in iter(int, 1)], daemon=True).start()
-tg_api("deleteWebhook", {"drop_pending_updates": True})
-tg_api("setMyCommands", {"commands": [{"command": "start", "description": "فتح لوحة التحكم الرئيسية"}]})
-print("MULTI-USER BOT READY!")
-offset = 0
-while True:
-    res = tg_api("getUpdates", {"offset": offset, "timeout": 25, "allowed_updates": ["message", "callback_query", "business_connection", "business_message", "edited_business_message", "deleted_business_messages"]})
-    for u in res.get("result", []):
-        offset = u["update_id"] + 1
-        try:
-            if "business_connection" in u:
-                bc = u["business_connection"]; db["biz_map"][bc["id"]] = str(bc["user"]["id"]); save_d(db)
-            elif "message" in u:
-                handle_msg(u["message"])
-            elif "callback_query" in u:
-                handle_cb(u["callback_query"])
-            elif "business_message" in u:
-                handle_biz(u["business_message"])
-            elif "edited_business_message" in u:
-                em = u["edited_business_message"]; key = f"{em['chat']['id']}_{em['message_id']}"
-                if key in msg_cache and str(em.get("from", {}).get("id")) != msg_cache[key]["owner"]:
-                    inf = msg_cache[key]
-                    if get_u(inf["owner"])["anti_delete"] and db["global_locks"]["antidel"]:
-                        old, new = inf["text"], em.get("text") or "[ميديا]"
-                        if old != new:
-                            msg_cache[key]["text"] = new
-                            send_msg(int(inf["owner"]), f"✏️ <b>تعديل رسالة!</b>\n👤 الاسم: {inf['name']}\n🔗 اليوزر: {inf['user']}\n🆔 الآيدي: <code>{inf['id']}</code>\n📜 قبل: <code>{old}</code>\n🆕 بعد: <code>{new}</code>")
-            elif "deleted_business_messages" in u:
-                dm = u["deleted_business_messages"]; cid = dm["chat"]["id"]
-                for mid in dm.get("message_ids", []):
-                    inf = msg_cache.pop(f"{cid}_{mid}", None)
-                    if inf and get_u(inf["owner"])["anti_delete"] and db["global_locks"]["antidel"]:
-                        send_msg(int(inf["owner"]), f"🗑️ <b>رسالة محذوفة!</b>\n👤 الاسم: {inf['name']}\n🔗 اليوزر: {inf['user']}\n🆔 الآيدي: <code>{inf['id']}</code>\n💬 الرسالة: <code>{inf['text']}</code>")
-        except Exception as e:
-            print("Err:", e)
+def process_update(u):
+    try:
+        if "business_connection" in u:
+            bc = u["business_connection"]; db["biz_map"][bc["id"]] = str(bc["user"]["id"]); save_d(db)
+        elif "message" in u:
+            handle_msg(u["message"])
+        elif "callback_query" in u:
+            handle_cb(u["callback_query"])
+        elif "business_message" in u:
+            handle_biz(u["business_message"])
+        elif "edited_business_message" in u:
+            em = u["edited_business_message"]; key = f"{em['chat']['id']}_{em['message_id']}"
+            if key in msg_cache and str(em.get("from", {}).get("id")) != msg_cache[key]["owner"]:
+                inf = msg_cache[key]
+                if get_u(inf["owner"])["anti_delete"] and db["global_locks"]["antidel"]:
+                    old, new = inf["text"], em.get("text") or "[ميديا]"
+                    if old != new:
+                        msg_cache[key]["text"] = new
+                        send_msg(int(inf["owner"]), f"✏️ <b>تعديل رسالة!</b>\n👤 الاسم: {inf['name']}\n🔗 اليوزر: {inf['user']}\n🆔 الآيدي: <code>{inf['id']}</code>\n📜 قبل: <code>{old}</code>\n🆕 بعد: <code>{new}</code>")
+        elif "deleted_business_messages" in u:
+            dm = u["deleted_business_messages"]; cid = dm["chat"]["id"]
+            for mid in dm.get("message_ids", []):
+                inf = msg_cache.pop(f"{cid}_{mid}", None)
+                if inf and get_u(inf["owner"])["anti_delete"] and db["global_locks"]["antidel"]:
+                    send_msg(int(inf["owner"]), f"🗑️ <b>رسالة محذوفة!</b>\n👤 الاسم: {inf['name']}\n🔗 اليوزر: {inf['user']}\n🆔 الآيدي: <code>{inf['id']}</code>\n💬 الرسالة: <code>{inf['text']}</code>")
+    except Exception as e:
+        print("Err:", e)
