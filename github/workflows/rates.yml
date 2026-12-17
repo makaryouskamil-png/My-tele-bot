@@ -1,0 +1,27 @@
+name: Sync Binance P2P Rates
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch and Push Binance P2P EGP
+        run: |
+          python3 -c '
+          import urllib.request, json, datetime
+          def get_p2p(pay):
+              u = "https://binance.com"
+              body = json.dumps({"fiat":"EGP","page":1,"rows":3,"tradeType":"BUY","asset":"USDT","transAmount":1000,"payTypes":[pay],"classifies":["mass","profession"]}).encode()
+              req = urllib.request.Request(u, data=body, headers={"User-Agent":"Mozilla/5.0","Content-Type":"application/json"})
+              res = json.loads(urllib.request.urlopen(req, timeout=10).read().decode())
+              return float(res["data"][0]["adv"]["price"])
+          vf = get_p2p("Vodafonecash")
+          ip = get_p2p("InstaPay")
+          now = (datetime.datetime.utcnow() + datetime.timedelta(hours=2)).strftime("%I:%M %p")
+          wh = "https://" + "makaryous123." + "pythonanywhere" + ".com/update_rates"
+          req2 = urllib.request.Request(wh, data=json.dumps({"vf":vf,"ip":ip,"updated":now}).encode(), headers={"Content-Type":"application/json"})
+          print(vf, ip, urllib.request.urlopen(req2, timeout=10).read().decode())
+          '
